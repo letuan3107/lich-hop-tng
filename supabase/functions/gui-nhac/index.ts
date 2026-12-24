@@ -189,7 +189,9 @@ Deno.serve(async (req) => {
       const sapToi = hop.filter((h: any) => {
         const p = h.gio.split(":");
         const m = (+p[0]) * 60 + (+p[1]);
-        return m - phut >= 25 && m - phut <= 35;
+        // cửa sổ rộng đúng 5 phút, khớp nhịp chạy của pg_cron,
+        // nên mỗi cuộc họp chỉ lọt đúng một lần → chỉ một thông báo
+        return m - phut >= 30 && m - phut < 35;
       });
       for (const h of sapToi) {
         for (const tb of thietBi) {
