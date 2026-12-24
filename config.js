@@ -11,6 +11,6 @@
  */
 
 window.TNG_CFG = {
-  url: '',
-  key: ''
+  url: 'https://knncmevfwcbfvngfhbkj.supabase.co',
+  key: 'sb_publishable_h60xjjMV_Do3AT5q0DB4mw_YvnbJ0A0'
 };
