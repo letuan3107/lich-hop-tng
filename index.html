@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lịch họp TNG">
 <title>Lịch họp TNG</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -313,6 +316,13 @@ function manNgay(){
     h+='</div>';
   }
 
+  if(INSTALL){
+    h+='<div class="card pad" style="margin-top:16px"><div class="row">'
+      +'<div class="grow"><div style="font-size:14.5px;font-weight:600">Cài vào màn hình chính</div>'
+      +'<div class="sub" style="margin-top:1px">Mở nhanh hơn, và sau này nhận được nhắc</div></div>'
+      +'<button class="btn sm" data-act="cai-app">Cài</button></div></div>';
+  }
+
   if(chua.length){
     h+='<div class="lbl" style="margin:18px 0 8px 0">Chưa xếp giờ · <span style="color:var(--red)">'+chua.length+'</span></div>'
       +'<div class="card" style="overflow:hidden">';
@@ -495,9 +505,19 @@ document.addEventListener('click',function(ev){
     datGio(S.dangChon.id,S.chonNgay,el.getAttribute('data-gio')+':00');
   }
   else if(a==='huy-chon'){S.dangChon=null;S.err2='';render();}
+  else if(a==='cai-app'){if(INSTALL){INSTALL.prompt();INSTALL=null;}}
   else if(a==='thu-lai'){S.err='';napDuLieu();}
   else if(a==='thoat'){S.token='';S.me=null;S.hop=[];S.lich=[];S.err='';S.chuaCoNS=false;save();render();}
 });
+
+var INSTALL=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();INSTALL=e;
+  if(S.me&&!S.dangChon)render();});
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('/sw.js').catch(function(){});});
+}
 
 load();
 if(S.url&&S.key&&S.token)napDuLieu();else render();
