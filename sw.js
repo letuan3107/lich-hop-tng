@@ -16,6 +16,34 @@ self.addEventListener('activate', function (e) {
   );
 });
 
+/* Nhận thông báo đẩy từ máy chủ */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Lịch họp TNG', {
+    body: d.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.tag || 'lich-hop',
+    renotify: true,
+    data: { url: d.url || '/' }
+  }));
+});
+
+/* Chạm vào thông báo thì mở app, không mở thêm cửa sổ mới nếu đang mở sẵn */
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var dich = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (ds) {
+      for (var i = 0; i < ds.length; i++) {
+        if (ds[i].url.indexOf(self.location.origin) === 0 && 'focus' in ds[i]) return ds[i].focus();
+      }
+      return self.clients.openWindow(dich);
+    })
+  );
+});
+
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
