@@ -78,12 +78,13 @@ nav button.on{color:var(--teal);font-weight:600}
 <body>
 <div id="app"><main id="main"><div class="spin">Đang tải…</div></main><nav id="navwrap" hidden><div class="inner" id="nav"></div></nav></div>
 
+<script src="/config.js"></script>
 <script>
 "use strict";
 
 var K='tng_lichhop_cfg';
-var S={url:'',key:'',token:'',email:'',tab:'ngay',dv:'',ngay:'',err:'',busy:false,
-       hop:[],lich:[],me:null,chuaCoNS:false,loaded:false,
+var S={url:'',key:'',token:'',refresh:'',email:'',tab:'ngay',dv:'',ngay:'',err:'',busy:false,
+       hop:[],lich:[],me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
        dangChon:null,chonNgay:'',err2:'',luuBusy:false};
 
 var DAYS=[{k:2,lb:'T2',d:'21'},{k:3,lb:'T3',d:'22'},{k:4,lb:'T4',d:'23'},
@@ -100,16 +101,35 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
 function $(id){return document.getElementById(id);}
 function vai(){return (S.me&&S.me.vai)||'nguoi_du';}
 
-function load(){try{var o=JSON.parse(localStorage.getItem(K)||'{}');
-  S.url=o.url||'';S.key=o.key||'';S.token=o.token||'';S.email=o.email||'';S.dv=o.dv||'';}catch(e){}}
+function load(){
+  try{var o=JSON.parse(localStorage.getItem(K)||'{}');
+    S.url=o.url||'';S.key=o.key||'';S.token=o.token||'';S.refresh=o.refresh||'';
+    S.email=o.email||'';S.dv=o.dv||'';}catch(e){}
+  // Chìa khoá khai trong config.js luôn thắng: không ai phải gõ tay
+  var C=window.TNG_CFG;
+  if(C&&C.url&&C.key){S.url=C.url;S.key=C.key;S.tuCauHinh=true;}
+}
 function save(){try{localStorage.setItem(K,JSON.stringify(
-  {url:S.url,key:S.key,token:S.token,email:S.email,dv:S.dv}));}catch(e){}}
+  {url:S.url,key:S.key,token:S.token,refresh:S.refresh,email:S.email,dv:S.dv}));}catch(e){}}
 
 /* ---------------- gọi Supabase ---------------- */
 
-function api(p){
+function lamMoiToken(){
+  if(!S.refresh) return Promise.reject(new Error('het-han'));
+  return fetch(S.url.replace(/\/+$/,'')+'/auth/v1/token?grant_type=refresh_token',{
+    method:'POST',headers:{apikey:S.key,'Content-Type':'application/json'},
+    body:JSON.stringify({refresh_token:S.refresh})})
+  .then(function(r){return r.json();})
+  .then(function(j){
+    if(!j.access_token) throw new Error('het-han');
+    S.token=j.access_token;if(j.refresh_token)S.refresh=j.refresh_token;save();});
+}
+
+function api(p,daThu){
   return fetch(S.url.replace(/\/+$/,'')+'/rest/v1/'+p,{headers:{apikey:S.key,Authorization:'Bearer '+S.token}})
   .then(function(r){
+    if(r.status===401&&!daThu&&S.refresh)
+      return lamMoiToken().then(function(){return api(p,true);});
     if(r.status===401) throw new Error('Phiên đăng nhập đã hết hạn. Xin đăng nhập lại.');
     if(!r.ok) return r.text().then(function(t){throw new Error('Kho dữ liệu báo lỗi: '+t.slice(0,180));});
     return r.json();
@@ -129,7 +149,7 @@ function dangNhap(em,mk){
         :m.indexOf('confirm')>=0?'Tài khoản chưa xác nhận. Xin bật Auto Confirm User trong Supabase.'
         :'Không đăng nhập được: '+(x.j.error_description||x.j.msg||'không rõ lý do'));
     }
-    S.token=x.j.access_token;S.email=em;S.busy=false;save();napDuLieu();
+    S.token=x.j.access_token;S.refresh=x.j.refresh_token||'';S.email=em;S.busy=false;save();napDuLieu();
   }).catch(function(e){S.busy=false;S.err=e.message;render();});
 }
 
@@ -174,7 +194,8 @@ function manDangNhap(){
    +'<label for="p">Mật khẩu</label><input id="p" type="password">'
    +'<button class="btn" style="margin-top:18px" data-act="dang-nhap"'+(S.busy?' disabled':'')+'>'+(S.busy?'Đang vào…':'Vào')+'</button>'
    +(S.err?'<div class="err">'+esc(S.err)+'</div>':'')
-   +'<button class="btn grey" style="margin-top:10px" data-act="doi-cfg">Đổi chìa khoá dự án</button></div>';
+   +(S.tuCauHinh?'':'<button class="btn grey" style="margin-top:10px" data-act="doi-cfg">Đổi chìa khoá dự án</button>')
+   +'</div>';
 }
 
 function manChuaCoNhanSu(){
@@ -507,7 +528,7 @@ document.addEventListener('click',function(ev){
   else if(a==='huy-chon'){S.dangChon=null;S.err2='';render();}
   else if(a==='cai-app'){if(INSTALL){INSTALL.prompt();INSTALL=null;}}
   else if(a==='thu-lai'){S.err='';napDuLieu();}
-  else if(a==='thoat'){S.token='';S.me=null;S.hop=[];S.lich=[];S.err='';S.chuaCoNS=false;save();render();}
+  else if(a==='thoat'){S.token='';S.refresh='';S.me=null;S.hop=[];S.lich=[];S.err='';S.chuaCoNS=false;save();render();}
 });
 
 var INSTALL=null;
