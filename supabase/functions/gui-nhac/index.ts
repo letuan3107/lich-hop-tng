@@ -13,6 +13,9 @@ const SERVICE_KEY  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const VAPID_PUB    = Deno.env.get("VAPID_PUBLIC_KEY")!;
 const VAPID_PRIV   = Deno.env.get("VAPID_PRIVATE_KEY")!;
 const VAPID_SUB    = Deno.env.get("VAPID_SUBJECT") || "mailto:lichhop@tng.vn";
+// Cổng kiểm JWT của Supabase đã tắt (vì pg_cron không có JWT để trình),
+// nên hàm tự gác cửa: mọi lời gọi phải mang đúng mật mã ở header x-ma-nhac.
+const MA_NHAC      = Deno.env.get("MA_NHAC") || "";
 
 const MUI_GIO = 7; // Việt Nam, UTC+7
 
@@ -148,6 +151,11 @@ function homNay() {
 
 Deno.serve(async (req) => {
   try {
+    // Gác cửa. Chưa khai MA_NHAC thì chặn hết, thà không chạy còn hơn mở toang.
+    if (!MA_NHAC || req.headers.get("x-ma-nhac") !== MA_NHAC) {
+      return Response.json({ loi: "sai ma hoac chua khai MA_NHAC" }, { status: 403 });
+    }
+
     let loai = "thu";
     try { loai = (await req.json())?.loai || "thu"; } catch { /* không có thân yêu cầu */ }
 
