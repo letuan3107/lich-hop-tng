@@ -25,3 +25,16 @@ Project URL và khoá anon **không nằm trong mã nguồn**. Người dùng nh
 | `quan_tri` | tất cả |
 
 Vai lấy từ cột `vai` của bảng `nhan_su`, gán tự động theo chức vụ.
+
+## Hệ thống nhắc
+
+`supabase/functions/gui-nhac/index.ts` — Edge Function gửi Web Push.
+
+Mã hoá viết thẳng theo RFC 8291 (aes128gcm) và RFC 8292 (VAPID), không dùng thư
+viện ngoài, vì gói `web-push` của Node không chạy trên Deno.
+
+Ba biến bí mật đặt trong Edge Functions → Secrets: `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Khoá riêng không bao giờ nằm trong kho này.
+
+Ba kiểu gọi: `{"loai":"sang"}` bản tin 6:00, `{"loai":"sap_toi"}` nhắc trước họp
+30 phút, `{"loai":"thu"}` gửi thử.
