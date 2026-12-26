@@ -87,10 +87,26 @@ var S={url:'',key:'',token:'',refresh:'',email:'',tab:'ngay',dv:'',ngay:'',err:'
        hop:[],lich:[],me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
        dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:''};
 
-var DAYS=[{k:2,lb:'T2',d:'21'},{k:3,lb:'T3',d:'22'},{k:4,lb:'T4',d:'23'},
-          {k:5,lb:'T5',d:'24'},{k:6,lb:'T6',d:'25'},{k:7,lb:'T7',d:'26'}];
 var DAYNAME={2:'Thứ Hai',3:'Thứ Ba',4:'Thứ Tư',5:'Thứ Năm',6:'Thứ Sáu',7:'Thứ Bảy'};
-var NGAY_CUA={2:'2026-12-21',3:'2026-12-22',4:'2026-12-23',5:'2026-12-24',6:'2026-12-25',7:'2026-12-26'};
+
+// Tuần hiện tại, tính từ ngày hôm nay theo giờ Việt Nam.
+// Tuyệt đối không ghi cứng ngày tháng: ghi cứng thì sang tuần app hiện lịch cũ.
+function tuanNay(){
+  var t=new Date(Date.now()+7*3600*1000);
+  var dow=t.getUTCDay();                               // 0 = Chủ nhật
+  var thuHai=new Date(t.getTime()-(dow===0?6:dow-1)*86400000);
+  var ngay={},days=[];
+  for(var i=0;i<6;i++){                                // Thứ Hai đến Thứ Bảy
+    var d=new Date(thuHai.getTime()+i*86400000);
+    ngay[i+2]=d.toISOString().slice(0,10);
+    days.push({k:i+2,lb:'T'+(i+2),d:String(d.getUTCDate())});
+  }
+  return {ngay:ngay,days:days};
+}
+var NGAY_CUA={},DAYS=[];
+function datTuan(){var w=tuanNay();NGAY_CUA=w.ngay;DAYS=w.days;}
+function coTrongTuan(ngay){for(var k in NGAY_CUA){if(NGAY_CUA[k]===ngay)return true;}return false;}
+datTuan();
 var PHONG=['CBQL','KD','KHSX','KT','CN','QLCL','QLTB/CĐ','TC','Kế toán'];
 var VAI_TEN={nguoi_du:'Người dự họp',chu_tri_don_vi:'Chủ trì đơn vị',lanh_dao:'Ban lãnh đạo',quan_tri:'Quản trị'};
 var TABS_VAI={nguoi_du:['ngay','tuan'],chu_tri_don_vi:['ngay','tuan','dv'],
@@ -154,6 +170,8 @@ function dangNhap(em,mk){
 }
 
 function napDuLieu(){
+  datTuan();                       // app mở qua đêm thì tuần vẫn đúng
+  if(S.ngay&&!coTrongTuan(S.ngay)) S.ngay='';
   S.busy=true;S.err='';S.chuaCoNS=false;render();
   Promise.all([
     api('cuoc_hop?select=id,don_vi,phong,ten,ngay,gio,trang_thai&limit=2000'),
@@ -361,7 +379,7 @@ function manNgay(){
   var chua=ds.filter(function(h){return h.trang_thai==='chua_xep';});
   var thu=2;for(var k in NGAY_CUA){if(NGAY_CUA[k]===S.ngay)thu=+k;}
 
-  var h=dauTrang(DAYNAME[thu]+' '+S.ngay.slice(8)+'/12',
+  var h=dauTrang(DAYNAME[thu]+' '+S.ngay.slice(8)+'/'+S.ngay.slice(5,7),
         '<span class="chip" style="padding:0;background:none;color:var(--mute);font-weight:400;font-size:12.5px">'
         +VAI_TEN[vai()]+'</span>');
 
