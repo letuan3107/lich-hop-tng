@@ -119,7 +119,7 @@ nav button.on{color:var(--teal);font-weight:600}
 
 var K='tng_lichhop_cfg';
 var S={url:'',key:'',token:'',refresh:'',email:'',tab:'ngay',dv:'',ngay:'',err:'',busy:false,
-       hop:[],lich:[],quy:[],khoi:'',me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
+       hop:[],lich:[],quy:[],khoi:'',suaQL:null,me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
        dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:'',tuanLech:0};
 
 var DAYNAME={2:'Thứ Hai',3:'Thứ Ba',4:'Thứ Tư',5:'Thứ Năm',6:'Thứ Sáu',7:'Thứ Bảy'};
@@ -220,7 +220,7 @@ function napDuLieu(){
     // khi lịch đã sinh chồng lên nhiều tuần, app sẽ âm thầm hiện thiếu.
     api('cuoc_hop?select=id,don_vi,phong,ten,ngay,gio,trang_thai'
         +'&ngay=gte.'+NGAY_CUA[2]+'&ngay=lte.'+NGAY_CUA[7]+'&limit=2000'),
-    api('lich_co_dinh?select=don_vi,phong,gio,thu,trang_thai&limit=500'),
+    api('lich_co_dinh?select=id,don_vi,phong,gio,thu,hang_ngay,trang_thai&limit=500'),
     api('nhan_su?select=*&email=eq.'+encodeURIComponent(S.email)),
     api('quy_dinh_hop?select=*&limit=500')
   ]).then(function(r){
@@ -741,6 +741,64 @@ function manQuyDinh(){
   return h;
 }
 
+/* Màn quản trị sửa quy luật họp tuần của một phòng.
+   Chỉ sửa lớp Quy định; giờ cụ thể của tuần này vẫn do chủ trì giữ. */
+function manSuaQuyLuat(){
+  var l=S.suaQL;
+  var gio=[];for(var t=6*60;t<=18*60;t+=30){
+    var hh=Math.floor(t/60),mm=t%60;gio.push((hh<10?'0'+hh:hh)+':'+(mm?'30':'00'));}
+
+  var h='<div style="margin-bottom:4px"><div class="sub">Sửa quy luật họp</div>'
+       +'<h1>'+esc(l.phong||'')+'</h1>'
+       +'<div class="sub" style="margin-top:2px">Đơn vị '+esc(l.don_vi)+'</div></div>';
+
+  h+='<div class="lbl" style="margin:18px 0 8px 0">Họp vào</div>'
+    +'<div class="card pad"><div class="row">';
+  [['hn','Hằng ngày'],[2,'T2'],[3,'T3'],[4,'T4'],[5,'T5'],[6,'T6'],[7,'T7']].forEach(function(d){
+    var on=(d[0]==='hn')?!!l.hang_ngay:(!l.hang_ngay&&l.thu===d[0]);
+    h+='<button data-act="sua-thu" data-thu="'+d[0]+'" style="flex:1 1 0;min-height:46px;border-radius:9px;'
+      +'border:1px solid '+(on?'var(--teal)':'var(--line)')+';background:'+(on?'var(--teal)':'#fff')+';'
+      +'color:'+(on?'#fff':'var(--ink)')+';font-size:'+(d[0]==='hn'?'11.5':'14')+'px;font-weight:600;'
+      +(d[0]==='hn'?'flex:1.6 1 0;line-height:1.15;':'')+'">'+d[1]+'</button>';
+  });
+  h+='</div></div>';
+
+  h+='<div class="lbl" style="margin:18px 0 8px 0">Giờ</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">';
+  gio.forEach(function(g){
+    var on=l.gio&&l.gio.slice(0,5)===g;
+    h+='<button data-act="sua-gio" data-gio="'+g+'"'+(S.luuBusy?' disabled':'')
+      +' style="min-height:46px;border-radius:9px;font-size:14px;font-weight:600;'
+      +'border:1px solid '+(on?'var(--teal)':'var(--line)')+';background:'+(on?'var(--teal)':'#fff')+';'
+      +'color:'+(on?'#fff':'var(--ink)')+'">'+g+'</button>';});
+  h+='</div>';
+
+  if(S.err2) h+='<div class="err">'+esc(S.err2)+'</div>';
+  h+='<button class="btn grey" style="margin-top:16px" data-act="bo-gio-ql">Xoá giờ, để phòng tự xếp</button>'
+    +'<button class="btn grey" style="margin-top:9px" data-act="huy-sua-ql">Thôi, quay lại</button>';
+  return h;
+}
+
+function luuQuyLuat(doi){
+  var l=S.suaQL;
+  S.luuBusy=true;S.err2='';render();
+  fetch(S.url.replace(/\/+$/,'')+'/rest/v1/lich_co_dinh?id=eq.'+l.id,{
+    method:'PATCH',
+    headers:{apikey:S.key,Authorization:'Bearer '+S.token,
+             'Content-Type':'application/json',Prefer:'return=representation'},
+    body:JSON.stringify(doi)})
+  .then(function(r){
+    if(!r.ok) return r.text().then(function(t){throw new Error('Không ghi được: '+t.slice(0,170));});
+    return r.json();})
+  .then(function(rows){
+    S.luuBusy=false;
+    // Bị chính sách chặn thì Postgres sửa 0 dòng chứ không báo lỗi.
+    // Không kiểm chỗ này là người dùng tưởng đã lưu.
+    if(!rows.length) throw new Error('Chỉ quản trị mới sửa được quy luật họp.');
+    S.suaQL=null;napDuLieu();})
+  .catch(function(e){S.luuBusy=false;S.err2=e.message;render();});
+}
+
 function manDonVi(){
   var cua=S.lich.filter(function(l){return l.don_vi===S.dv;});
   var thieu=cua.filter(function(l){return l.trang_thai==='chua_xep';});
@@ -758,18 +816,28 @@ function manDonVi(){
     +'<div style="margin-top:7px;font-size:12.5px;color:var(--ink2)">Đã xếp '+(cua.length-thieu.length)+'/'+cua.length+' phòng</div></div>';
 
   h+='<div class="lbl" style="margin-bottom:8px">Chín phòng của '+esc(S.dv)+'</div><div class="card" style="overflow:hidden">';
+  var laQT=vai()==='quan_tri';
   PHONG.forEach(function(p,i){
     var l=null;cua.forEach(function(x){if(x.phong===p)l=x;});
     var co=l&&l.trang_thai!=='chua_xep'&&l.gio;
-    h+='<div class="row" style="padding:11px 14px'+(i?';border-top:1px solid var(--line2)':'')+'">'
+    var the=(laQT&&l)?'button':'div';
+    h+='<'+the+' class="row" style="width:100%;text-align:left;background:none;border:0;'
+      +'padding:12px 14px'+(i?';border-top:1px solid var(--line2)':'')+'"'
+      +((laQT&&l)?' data-act="sua-ql" data-id="'+l.id+'"':'')+'>'
       +'<span style="width:7px;height:7px;flex:0 0 auto;border-radius:999px;background:'+(co?'var(--teal)':'var(--red)')+'"></span>'
       +'<div class="grow"><div style="font-size:14.5px;font-weight:600">'+esc(p)+'</div>'
       +'<div style="font-size:12.5px;margin-top:1px;color:'+(co?'var(--mute)':'var(--red)')+'">'
-      +(co?('Thứ '+l.thu+' · '+l.gio.slice(0,5)):'Chưa xếp giờ')+'</div></div>'
-      +'<span class="chip" style="background:'+(co?'var(--green-s)':'var(--red-s)')+';color:'+(co?'var(--green)':'var(--red)')+'">'
-      +(co?'Đã xếp':'Thiếu')+'</span></div>';
+      +(co?(l.hang_ngay?'Hằng ngày':'Thứ '+l.thu)+' lúc '+l.gio.slice(0,5):'Chưa xếp giờ')+'</div></div>'
+      +(laQT&&l
+        ?'<span style="font-size:19px;color:var(--mute);flex:0 0 auto">&rsaquo;</span>'
+        :'<span class="chip" style="background:'+(co?'var(--green-s)':'var(--red-s)')+';color:'+(co?'var(--green)':'var(--red)')+'">'
+         +(co?'Đã xếp':'Thiếu')+'</span>')
+      +'</'+the+'>';
   });
   h+='</div>';
+  if(laQT) h+='<div class="sub" style="margin-top:8px;line-height:1.5">'
+    +'Chạm một phòng để sửa quy luật. Sửa ở đây là sửa <b>quy định</b>, '
+    +'áp dụng từ tuần sau — không đụng vào giờ mà chủ trì đã xếp cho tuần này.</div>';
   h+='<button class="btn grey" style="margin-top:14px" data-act="thoat">Đăng xuất</button>';
   return h;
 }
@@ -833,6 +901,7 @@ function render(){
     nw.hidden=true;return;}
   if(!S.me){m.innerHTML='<div class="spin">Đang tải…</div>';nw.hidden=true;return;}
   if(S.dangChon){m.innerHTML=manChonGio();nw.hidden=true;return;}
+  if(S.suaQL){m.innerHTML=manSuaQuyLuat();nw.hidden=true;return;}
 
   m.innerHTML = S.tab==='ngay'?manNgay() : S.tab==='tuan'?manTuan()
               : S.tab==='dv'?manDonVi() : S.tab==='quy'?manQuyDinh() : manToanCongTy();
@@ -865,6 +934,24 @@ document.addEventListener('click',function(ev){
   else if(a==='dang-nhap'){dangNhap($('e').value.trim(),$('p').value);}
   else if(a==='tab'){S.tab=el.getAttribute('data-tab');render();}
   else if(a==='chon-ngay'){S.ngay=el.getAttribute('data-ngay');render();}
+  else if(a==='sua-ql'){
+    var idq=+el.getAttribute('data-id');
+    S.lich.forEach(function(x){if(x.id===idq)S.suaQL=x;});
+    S.err2='';render();
+  }
+  else if(a==='huy-sua-ql'){S.suaQL=null;S.err2='';render();}
+  else if(a==='sua-thu'){
+    var v=el.getAttribute('data-thu');
+    luuQuyLuat(v==='hn'?{hang_ngay:true,cap_nhat_luc:new Date().toISOString()}
+                       :{hang_ngay:false,thu:+v,cap_nhat_luc:new Date().toISOString()});
+  }
+  else if(a==='sua-gio'){
+    luuQuyLuat({gio:el.getAttribute('data-gio'),trang_thai:'da_co_gio',
+                cap_nhat_luc:new Date().toISOString()});
+  }
+  else if(a==='bo-gio-ql'){
+    luuQuyLuat({gio:null,trang_thai:'chua_co_gio',cap_nhat_luc:new Date().toISOString()});
+  }
   else if(a==='tuan-lui'||a==='tuan-toi'){
     S.tuanLech+=(a==='tuan-toi'?1:-1);
     if(S.tuanLech<-8)S.tuanLech=-8; if(S.tuanLech>8)S.tuanLech=8;
