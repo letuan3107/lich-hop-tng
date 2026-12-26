@@ -71,6 +71,16 @@ nav button.on{color:var(--teal);font-weight:600}
 .bar i{display:block;height:100%;background:var(--teal)}
 .empty{padding:24px 14px;text-align:center;font-size:14px;color:var(--mute)}
 .spin{padding:40px;text-align:center;color:var(--mute);font-size:14px}
+/* Ruy băng: trục thời gian theo đúng tỷ lệ, nên khoảng trống thật là khoảng trống */
+.rb{position:relative;margin-top:2px}
+.rb .hr{position:absolute;left:38px;right:0;border-top:1px dashed var(--line2)}
+.rb .hrl{position:absolute;left:0;width:32px;text-align:right;font-size:10.5px;color:var(--mute);margin-top:-7px}
+.rb .area{position:absolute;left:44px;right:0;top:0;bottom:0}
+.rb .ev{position:absolute;border-radius:8px;padding:5px 8px;overflow:hidden;border:1px solid;text-align:left}
+.rb .ev b{display:block;font-size:12.5px;line-height:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb .ev span{display:block;font-size:11px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb .bay{position:absolute;left:38px;right:0;height:2px;background:var(--red);border-radius:2px}
+.rb .bay i{position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:999px;background:var(--red)}
 .hero{background:var(--teal);border-radius:14px;padding:15px 16px;color:#fff}
 .hero .k{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#cfe7e3}
 </style>
@@ -386,6 +396,83 @@ function dauTrang(tieu, phu){
 
 /* ---------------- màn Ngày ---------------- */
 
+/* Ruy băng: vẽ các cuộc họp lên trục giờ theo đúng tỷ lệ.
+   Danh sách xếp dọc thì hai cuộc cách nhau 15 phút trông y hệt hai cuộc cách nhau
+   6 tiếng. Lên trục thì khoảng trống và chỗ chen chúc tự hiện ra. */
+var PX_GIO=58, CAO_EV=44, PX_NEN=20;   // PX_NEN: chiều cao một giờ trống bị nén
+var PHUT_EV=Math.round(CAO_EV/PX_GIO*60);   // khoảng phút mà một khối chiếm chỗ
+
+function phutCua(g){var p=String(g).split(':');return (+p[0])*60+(+p[1]);}
+
+/* Gom những cuộc quá sát nhau thành một cụm để xếp cạnh nhau.
+   Hai cuộc cách nhau dưới ~45 phút thì khối sẽ chồng lên nhau nếu xếp dọc. */
+function gomCum(ds){
+  var cum=[],hien=null;
+  ds.forEach(function(m){
+    var p=phutCua(m.gio);
+    if(hien&&p-hien.dau<PHUT_EV) hien.ds.push(m);
+    else{hien={dau:p,ds:[m]};cum.push(hien);}
+  });
+  return cum;
+}
+
+/* Dựng trục giờ, nén những giờ không có cuộc nào.
+   Không nén thì một ngày họp sáng rồi họp chiều sẽ có nửa màn hình trống. */
+function dungTruc(cum,dau,cuoi){
+  var coHop={};
+  cum.forEach(function(c){coHop[Math.floor(c.dau/60)*60]=true;});
+  function trong(t){return !coHop[t];}
+  var moc={},y=0;
+  for(var t=dau;t<=cuoi;t+=60){
+    moc[t]=y;
+    var nen=trong(t)&&(trong(t-60)||trong(t+60));
+    y+=(t<cuoi?(nen?PX_NEN:PX_GIO):0);
+  }
+  return {moc:moc,cao:y};
+}
+
+function veRuyBang(ds,demGio,sua){
+  var sapXep=ds.slice().sort(function(a,b){return phutCua(a.gio)-phutCua(b.gio);});
+  var cum=gomCum(sapXep);
+  var dau=Math.floor(phutCua(sapXep[0].gio)/60)*60;
+  var cuoi=Math.ceil((phutCua(sapXep[sapXep.length-1].gio)+60)/60)*60;
+  if(cuoi-dau<3*60) cuoi=dau+3*60;
+  var truc=dungTruc(cum,dau,cuoi);
+  function yCua(p){var g=Math.floor(p/60)*60;return truc.moc[g]+(p-g)/60*PX_GIO;}
+
+  var h='<div class="rb" style="height:'+(truc.cao+12)+'px">';
+  for(var t=dau;t<=cuoi;t+=60){
+    h+='<div class="hr" style="top:'+truc.moc[t]+'px"></div>'
+      +'<div class="hrl" style="top:'+truc.moc[t]+'px">'+(t/60<10?'0':'')+(t/60)+':00</div>';
+  }
+
+  // vạch đỏ chỉ giờ hiện tại, chỉ vẽ khi đang xem đúng ngày hôm nay
+  var bg=new Date(Date.now()+7*3600*1000);
+  if(S.ngay===bg.toISOString().slice(0,10)){
+    var pn=bg.getUTCHours()*60+bg.getUTCMinutes();
+    if(pn>=dau&&pn<=cuoi) h+='<div class="bay" style="top:'+yCua(pn)+'px"><i></i></div>';
+  }
+
+  h+='<div class="area">';
+  cum.forEach(function(c){
+    var n=c.ds.length, top=yCua(c.dau);
+    c.ds.forEach(function(m,i){
+      var trung=demGio[m.gio]>1;
+      var nen=trung?'var(--red-s)':(m.phong==='CBQL'?'var(--teal-s)':'var(--blue-s)');
+      var vien=trung?'#f2cdc7':(m.phong==='CBQL'?'#bcdcd7':'#c6d4f7');
+      var chu=trung?'var(--red)':(m.phong==='CBQL'?'var(--teal-d)':'var(--blue)');
+      h+='<'+(sua?'button':'div')+' class="ev"'
+        +(sua?' data-act="chon-gio" data-id="'+m.id+'"':'')
+        +' style="top:'+top+'px;height:'+CAO_EV+'px;left:calc('+(i*100/n)+'% + '+(i?2:0)+'px);'
+        +'width:calc('+(100/n)+'% - '+(n>1?4:0)+'px);background:'+nen+';border-color:'+vien+';color:'+chu+'">'
+        +'<b>'+esc(m.gio.slice(0,5))+(n>1?'':' · '+esc(m.ten))+'</b>'
+        +'<span>'+esc(m.phong||'')+(trung?' · Trùng':'')+'</span>'
+        +'</'+(sua?'button':'div')+'>';
+    });
+  });
+  return h+'</div></div>';
+}
+
 function manNgay(){
   var ds=hopCua(S.dv);
   var ngayNay=ds.filter(function(h){return h.ngay===S.ngay&&h.gio;}).sort(function(a,b){return a.gio<b.gio?-1:1;});
@@ -451,22 +538,8 @@ function manNgay(){
         +'Hai cuộc trở lên cùng một giờ. Ai phải dự cả hai thì buộc phải bỏ một.</div></div>';
     }
 
-    h+='<div class="tl"><div class="line"></div>';
-    ngayNay.forEach(function(m){
-      var trung=demGio[m.gio]>1;
-      var mau=trung?'var(--red)':(m.phong==='CBQL'?'var(--teal)':'var(--blue)');
-      h+='<div class="it"><div class="tm"'+(trung?' style="color:var(--red)"':'')+'>'+esc(m.gio.slice(0,5))+'</div>'
-        +'<div class="pt" style="background:'+mau+'"></div>'
-        +'<div class="row" style="gap:10px"><div class="grow">'
-        +'<div style="font-size:14.5px;font-weight:600">'+esc(m.ten)+'</div>'
-        +(trung
-          ?'<div style="font-size:12.5px;color:var(--red);font-weight:600">'+esc(m.phong||'')+' · Trùng giờ</div>'
-          :'<div class="sub">'+esc(m.phong||'')+'</div>')
-        +'</div>'
-        +(sua?'<button class="btn grey sm" data-act="chon-gio" data-id="'+m.id+'">Đổi giờ</button>':'')
-        +'</div></div>';
-    });
-    h+='</div>';
+    h+=veRuyBang(ngayNay,demGio,sua);
+    if(sua) h+='<div class="sub" style="margin-top:8px">Chạm vào một cuộc để đổi giờ.</div>';
   }
 
   h+=theNhac();
@@ -497,9 +570,24 @@ function manNgay(){
 
 /* ---------------- màn Tuần ---------------- */
 
+/* Số tuần theo chuẩn ISO, tính từ ngày thật chứ không ghi cứng */
+function soTuan(ngay){
+  var d=new Date(ngay+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));
+  var dauNam=new Date(Date.UTC(d.getUTCFullYear(),0,1));
+  return Math.ceil(((d-dauNam)/86400000+1)/7);
+}
+function khoangTuan(){
+  var a=NGAY_CUA[2],b=NGAY_CUA[7];
+  if(a.slice(0,7)===b.slice(0,7))
+    return a.slice(8)+' – '+b.slice(8)+'/'+b.slice(5,7)+'/'+b.slice(0,4);
+  return a.slice(8)+'/'+a.slice(5,7)+' – '+b.slice(8)+'/'+b.slice(5,7)+'/'+b.slice(0,4);
+}
+
 function manTuan(){
   var ds=hopCua(S.dv);
-  var h=dauTrang('Tuần 52','21 – 26/12/2026 · '+ds.filter(function(x){return x.gio;}).length+' cuộc họp');
+  var h=dauTrang('Tuần '+soTuan(NGAY_CUA[2]),
+                 khoangTuan()+' · '+ds.filter(function(x){return x.gio;}).length+' cuộc họp');
   h+='<div class="card" style="padding:10px"><div class="dayhd">';
   DAYS.forEach(function(d){
     var on=NGAY_CUA[d.k]===S.ngay;
@@ -515,11 +603,31 @@ function manTuan(){
   DAYS.forEach(function(d){
     var on=NGAY_CUA[d.k]===S.ngay;
     h+='<div class="col"'+(on?' style="background:var(--teal-s2)"':'')+'>';
-    ds.filter(function(m){return m.ngay===NGAY_CUA[d.k]&&m.gio;}).forEach(function(m){
-      var p=m.gio.split(':'),top=((+p[0])*60+(+p[1])-360)/60*40,cty=m.phong==='CBQL';
-      h+='<div class="blk" style="top:'+top+'px;height:40px;background:'+(cty?'var(--teal-s)':'var(--blue-s)')+'">'
-        +'<b style="color:'+(cty?'var(--teal-d)':'var(--blue)')+'">'+esc(m.gio.slice(0,5))+'</b>'
-        +'<span style="color:'+(cty?'var(--teal-d)':'var(--blue)')+'">'+esc(m.phong||'')+'</span></div>';
+    // Cùng cách làm như màn Ngày: cuộc nào quá sát thì xếp cạnh nhau.
+    // Trước đây xếp chồng, nên cuộc trùng giờ bị khuất hẳn — giấu đúng thứ cần cho thấy.
+    var trongNgay=ds.filter(function(m){return m.ngay===NGAY_CUA[d.k]&&m.gio;})
+                    .sort(function(a,b){return phutCua(a.gio)-phutCua(b.gio);});
+    var demG={};trongNgay.forEach(function(m){demG[m.gio]=(demG[m.gio]||0)+1;});
+    var cum=[],hien=null;
+    trongNgay.forEach(function(m){
+      var p=phutCua(m.gio);
+      if(hien&&p-hien.dau<60) hien.ds.push(m); else {hien={dau:p,ds:[m]};cum.push(hien);}
+    });
+    cum.forEach(function(c){
+      var n=c.ds.length, top=(c.dau-360)/60*40, m=c.ds[0];
+      var trung=c.ds.some(function(x){return demG[x.gio]>1;});
+      var cty=m.phong==='CBQL';
+      var nen=trung?'var(--red-s)':(cty?'var(--teal-s)':'var(--blue-s)');
+      var chu=trung?'var(--red)':(cty?'var(--teal-d)':'var(--blue)');
+      // Cột tuần chỉ rộng chừng 45 điểm ảnh. Chia đôi thì không chữ nào đọc nổi,
+      // nên gộp thành một khối ghi số cuộc — vẫn không giấu, mà vẫn đọc được.
+      h+='<div class="blk" style="top:'+top+'px;height:40px;background:'+nen+'">'
+        +(n>1
+          ?'<b style="color:'+chu+'">'+n+' cuộc</b>'
+           +'<span style="color:'+chu+'">'+(trung?'Trùng':m.gio.slice(0,5))+'</span>'
+          :'<b style="color:'+chu+'">'+esc(m.gio.slice(0,5))+'</b>'
+           +'<span style="color:'+chu+'">'+esc(m.phong||'')+'</span>')
+        +'</div>';
     });
     h+='</div>';
   });
