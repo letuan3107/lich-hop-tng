@@ -163,30 +163,63 @@ Deno.serve(async (req) => {
     const thietBi = await doc("push_dang_ky?select=email,endpoint,p256dh,auth&limit=2000");
     if (!thietBi.length) return Response.json({ loai, gui: 0, ghi_chu: "Chưa thiết bị nào đăng ký" });
 
-    const nhanSu = await doc("nhan_su?select=email,ho_ten,don_vi&limit=2000");
+    const nhanSu = await doc("nhan_su?select=email,ho_ten,don_vi,vai&limit=2000");
     const donViCua: Record<string, string> = {};
     const tenCua: Record<string, string> = {};
-    for (const n of nhanSu) if (n.email) { donViCua[n.email] = n.don_vi; tenCua[n.email] = n.ho_ten; }
+    const vaiCua: Record<string, string> = {};
+    for (const n of nhanSu) if (n.email) {
+      donViCua[n.email] = n.don_vi; tenCua[n.email] = n.ho_ten; vaiCua[n.email] = n.vai;
+    }
 
     const { ngay, phut } = homNay();
     const ketQua: Record<string, number> = {};
     const viec: Promise<void>[] = [];
 
     if (loai === "sang" || loai === "thu") {
-      const hop = await doc(`cuoc_hop?select=don_vi,ten,gio,ngay,trang_thai&limit=3000`);
+      // Lọc ngày ngay từ máy chủ. Lấy tất rồi cắt ở limit thì vài tháng nữa,
+      // khi lịch đã sinh chồng nhiều tuần, bản tin sáng âm thầm thiếu cuộc.
+      const hop = await doc(
+        `cuoc_hop?select=don_vi,ten,gio,ngay,trang_thai&ngay=eq.${ngay}&limit=3000`);
+
+      // Tuần này còn cuộc nào chưa xếp giờ
+      const t = new Date(ngay + "T00:00:00Z");
+      const lui = t.getUTCDay() === 0 ? 6 : t.getUTCDay() - 1;
+      const t2 = new Date(t.getTime() - lui * 86400000).toISOString().slice(0, 10);
+      const t7 = new Date(t.getTime() + (5 - lui) * 86400000).toISOString().slice(0, 10);
+      const chuaTuan = await doc(
+        `cuoc_hop?select=don_vi&trang_thai=eq.chua_xep&ngay=gte.${t2}&ngay=lte.${t7}&limit=3000`);
+
+      // Họp định kỳ của THÁNG này còn treo. Chưa có bảng nối chi nhánh với khối
+      // nên không biết chủ trì thật là ai — chỉ báo cho quản trị và lãnh đạo,
+      // là những người có thể nhìn toàn cảnh mà đốc thúc.
+      const dauThang = ngay.slice(0, 8) + "01";
+      const cuoiThang = new Date(Date.UTC(+ngay.slice(0, 4), +ngay.slice(5, 7), 0))
+                          .toISOString().slice(0, 10);
+      const dinhKyTreo = await doc(
+        `cuoc_hop?select=don_vi,phong,ten&nguon_qd=not.is.null&gio=is.null`
+        + `&ngay=gte.${dauThang}&ngay=lte.${cuoiThang}&limit=1000`);
+      const conLaiThang = Math.max(0, +cuoiThang.slice(8) - +ngay.slice(8));
+
       for (const tb of thietBi) {
         const dv = donViCua[tb.email];
         if (!dv) continue;
-        const cuaHomNay = hop.filter((h: any) => h.don_vi === dv && h.ngay === ngay && h.gio)
+        const vai = vaiCua[tb.email] || "nguoi_du";
+        const cuaHomNay = hop.filter((h: any) => h.don_vi === dv && h.gio)
                              .sort((a: any, b: any) => (a.gio < b.gio ? -1 : 1));
-        const chuaXep = hop.filter((h: any) => h.don_vi === dv && h.trang_thai === "chua_xep").length;
+        const chuaXep = chuaTuan.filter((h: any) => h.don_vi === dv).length;
         const dau = cuaHomNay.length
           ? `Cuộc đầu lúc ${cuaHomNay[0].gio.slice(0, 5)} — ${cuaHomNay[0].ten}.`
           : "Hôm nay không có cuộc họp nào.";
-        const them = chuaXep ? ` Còn ${chuaXep} cuộc chưa xếp giờ.` : "";
+        const them = chuaXep ? ` Tuần này còn ${chuaXep} cuộc chưa xếp giờ.` : "";
+        let dinhKy = "";
+        if ((vai === "quan_tri" || vai === "lanh_dao") && dinhKyTreo.length) {
+          dinhKy = conLaiThang <= 5
+            ? ` Còn ${conLaiThang} ngày nữa hết tháng mà ${dinhKyTreo.length} cuộc định kỳ chưa xếp giờ.`
+            : ` Tháng này còn ${dinhKyTreo.length} cuộc định kỳ chưa xếp giờ.`;
+        }
         const tin = {
           title: loai === "thu" ? "Thử nhắc — Lịch họp TNG" : `Hôm nay ${dv} có ${cuaHomNay.length} cuộc họp`,
-          body: dau + them, tag: "sang", url: "/",
+          body: dau + them + dinhKy, tag: "sang", url: "/",
         };
         viec.push(gui(tb, tin, key).then((r) => { ketQua[r] = (ketQua[r] || 0) + 1; }));
       }
