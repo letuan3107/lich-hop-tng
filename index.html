@@ -85,16 +85,16 @@ nav button.on{color:var(--teal);font-weight:600}
 var K='tng_lichhop_cfg';
 var S={url:'',key:'',token:'',refresh:'',email:'',tab:'ngay',dv:'',ngay:'',err:'',busy:false,
        hop:[],lich:[],me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
-       dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:''};
+       dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:'',tuanLech:0};
 
 var DAYNAME={2:'Thứ Hai',3:'Thứ Ba',4:'Thứ Tư',5:'Thứ Năm',6:'Thứ Sáu',7:'Thứ Bảy'};
 
 // Tuần hiện tại, tính từ ngày hôm nay theo giờ Việt Nam.
 // Tuyệt đối không ghi cứng ngày tháng: ghi cứng thì sang tuần app hiện lịch cũ.
-function tuanNay(){
+function tuanNay(lech){
   var t=new Date(Date.now()+7*3600*1000);
   var dow=t.getUTCDay();                               // 0 = Chủ nhật
-  var thuHai=new Date(t.getTime()-(dow===0?6:dow-1)*86400000);
+  var thuHai=new Date(t.getTime()-(dow===0?6:dow-1)*86400000+(lech||0)*7*86400000);
   var ngay={},days=[];
   for(var i=0;i<6;i++){                                // Thứ Hai đến Thứ Bảy
     var d=new Date(thuHai.getTime()+i*86400000);
@@ -104,7 +104,14 @@ function tuanNay(){
   return {ngay:ngay,days:days};
 }
 var NGAY_CUA={},DAYS=[];
-function datTuan(){var w=tuanNay();NGAY_CUA=w.ngay;DAYS=w.days;}
+function datTuan(){var w=tuanNay(S.tuanLech);NGAY_CUA=w.ngay;DAYS=w.days;}
+function tenTuan(){
+  if(S.tuanLech===0) return 'Tuần này';
+  if(S.tuanLech===1) return 'Tuần sau';
+  if(S.tuanLech===-1) return 'Tuần trước';
+  return NGAY_CUA[2].slice(8)+'/'+NGAY_CUA[2].slice(5,7)
+       +' – '+NGAY_CUA[7].slice(8)+'/'+NGAY_CUA[7].slice(5,7);
+}
 function coTrongTuan(ngay){for(var k in NGAY_CUA){if(NGAY_CUA[k]===ngay)return true;}return false;}
 datTuan();
 var PHONG=['CBQL','KD','KHSX','KT','CN','QLCL','QLTB/CĐ','TC','Kế toán'];
@@ -186,7 +193,10 @@ function napDuLieu(){
     var ds=donViCo();
     if(vai()==='lanh_dao'||vai()==='quan_tri'){ if(!S.dv||ds.indexOf(S.dv)<0) S.dv=S.me.don_vi&&ds.indexOf(S.me.don_vi)>=0?S.me.don_vi:ds[0]; }
     else S.dv=S.me.don_vi;
-    if(!S.ngay){var t=new Date().getDay();t=(t===0||t===1)?2:t+1;if(t>7)t=7;S.ngay=NGAY_CUA[t]||NGAY_CUA[2];}
+    if(!S.ngay){
+      if(S.tuanLech!==0) S.ngay=NGAY_CUA[2];      // tuần khác thì mở từ thứ Hai
+      else {var t=new Date().getDay();t=(t===0||t===1)?2:t+1;if(t>7)t=7;S.ngay=NGAY_CUA[t]||NGAY_CUA[2];}
+    }
     var tabs=TABS_VAI[vai()]||TABS_VAI.nguoi_du;
     if(tabs.indexOf(S.tab)<0) S.tab=tabs[0];
     save();render();
@@ -386,7 +396,15 @@ function manNgay(){
         '<span class="chip" style="padding:0;background:none;color:var(--mute);font-weight:400;font-size:12.5px">'
         +VAI_TEN[vai()]+'</span>');
 
-  h+='<div class="card pad" style="margin-bottom:14px"><div class="row">';
+  h+='<div class="card pad" style="margin-bottom:14px">'
+    +'<div class="row" style="margin-bottom:8px">'
+    +'<button data-act="tuan-lui" aria-label="Tuần trước" style="background:none;border:0;padding:4px 8px;font-size:19px;line-height:1;color:var(--ink2)">&lsaquo;</button>'
+    +'<div class="grow" style="text-align:center;font-size:12.5px;font-weight:600;color:var(--ink2)">'+esc(tenTuan())
+    +(S.tuanLech!==1&&S.tuanLech!==-1?'':'<span style="display:block;font-weight:400;font-size:11px;color:var(--mute)">'
+      +NGAY_CUA[2].slice(8)+'/'+NGAY_CUA[2].slice(5,7)+' – '+NGAY_CUA[7].slice(8)+'/'+NGAY_CUA[7].slice(5,7)+'</span>')
+    +'</div>'
+    +'<button data-act="tuan-toi" aria-label="Tuần sau" style="background:none;border:0;padding:4px 8px;font-size:19px;line-height:1;color:var(--ink2)">&rsaquo;</button>'
+    +'</div><div class="row">';
   DAYS.forEach(function(d){
     var n=ds.filter(function(x){return x.ngay===NGAY_CUA[d.k];}).length, on=NGAY_CUA[d.k]===S.ngay;
     h+='<button data-act="chon-ngay" data-ngay="'+NGAY_CUA[d.k]+'" style="flex:1 1 0;background:none;border:0;padding:2px 0;text-align:center">'
@@ -408,19 +426,43 @@ function manNgay(){
       +'<div style="margin-top:3px;font-size:13px;color:#cfe7e3">'+esc(m0.phong||'')+' · '+esc(S.dv)+'</div></div>';
   }
 
+  if(!ds.length&&S.tuanLech>0){
+    h+='<div class="card pad" style="margin-bottom:14px;background:var(--amber-s);border-color:#f0dcb4">'
+      +'<div style="font-size:14px;font-weight:600;color:var(--amber)">Tuần này chưa có lịch</div>'
+      +'<div class="sub" style="margin-top:2px;color:var(--amber)">Máy sinh lịch tuần kế tiếp vào mỗi Chủ nhật.</div></div>';
+  }
+
   h+='<div class="lbl" style="margin-bottom:8px">Lịch trong ngày</div>';
   if(!ngayNay.length){
     h+='<div class="card empty">Ngày này không có cuộc họp nào.</div>';
   }else{
     var sua=coQuyenSua();
+
+    // Đếm xem giờ nào có từ hai cuộc trở lên. Nhìn bảng Excel không thấy,
+    // xếp lên trục thời gian mới lộ. Đây là chỗ app đáng tiền nhất.
+    var demGio={},soTrung=0;
+    ngayNay.forEach(function(m){demGio[m.gio]=(demGio[m.gio]||0)+1;});
+    for(var g in demGio) if(demGio[g]>1) soTrung++;
+    if(soTrung){
+      h+='<div class="card pad" style="margin-bottom:10px;background:var(--red-s);border-color:#f2cdc7">'
+        +'<div style="font-size:14px;font-weight:600;color:var(--red)">'
+        +soTrung+' khung giờ bị trùng</div>'
+        +'<div style="font-size:12.5px;color:var(--red);margin-top:2px">'
+        +'Hai cuộc trở lên cùng một giờ. Ai phải dự cả hai thì buộc phải bỏ một.</div></div>';
+    }
+
     h+='<div class="tl"><div class="line"></div>';
     ngayNay.forEach(function(m){
-      var mau=m.phong==='CBQL'?'var(--teal)':'var(--blue)';
-      h+='<div class="it"><div class="tm">'+esc(m.gio.slice(0,5))+'</div>'
+      var trung=demGio[m.gio]>1;
+      var mau=trung?'var(--red)':(m.phong==='CBQL'?'var(--teal)':'var(--blue)');
+      h+='<div class="it"><div class="tm"'+(trung?' style="color:var(--red)"':'')+'>'+esc(m.gio.slice(0,5))+'</div>'
         +'<div class="pt" style="background:'+mau+'"></div>'
         +'<div class="row" style="gap:10px"><div class="grow">'
         +'<div style="font-size:14.5px;font-weight:600">'+esc(m.ten)+'</div>'
-        +'<div class="sub">'+esc(m.phong||'')+'</div></div>'
+        +(trung
+          ?'<div style="font-size:12.5px;color:var(--red);font-weight:600">'+esc(m.phong||'')+' · Trùng giờ</div>'
+          :'<div class="sub">'+esc(m.phong||'')+'</div>')
+        +'</div>'
         +(sua?'<button class="btn grey sm" data-act="chon-gio" data-id="'+m.id+'">Đổi giờ</button>':'')
         +'</div></div>';
     });
@@ -607,6 +649,11 @@ document.addEventListener('click',function(ev){
   else if(a==='dang-nhap'){dangNhap($('e').value.trim(),$('p').value);}
   else if(a==='tab'){S.tab=el.getAttribute('data-tab');render();}
   else if(a==='chon-ngay'){S.ngay=el.getAttribute('data-ngay');render();}
+  else if(a==='tuan-lui'||a==='tuan-toi'){
+    S.tuanLech+=(a==='tuan-toi'?1:-1);
+    if(S.tuanLech<-8)S.tuanLech=-8; if(S.tuanLech>8)S.tuanLech=8;
+    S.ngay='';napDuLieu();                 // tuần khác thì phải lấy dữ liệu khác
+  }
   else if(a==='chon-gio'){
     var id=+el.getAttribute('data-id'),c=null;
     S.hop.forEach(function(x){if(x.id===id)c=x;});
