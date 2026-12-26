@@ -85,6 +85,17 @@ nav button.on{color:var(--teal);font-weight:600}
 .bar{height:8px;border-radius:999px;background:var(--line2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--teal)}
 .empty{padding:24px 14px;text-align:center;font-size:14px;color:var(--mute)}
+/* Lời báo ngắn sau khi lưu. Bấm xong mà màn hình chỉ đổi lặng lẽ thì
+   người dùng phải đi tìm lại cuộc họp mới yên tâm là đã lưu. */
+#bao{position:fixed;left:50%;bottom:86px;transform:translate(-50%,10px);z-index:20;
+     max-width:330px;background:var(--ink);color:#fff;border-radius:999px;
+     padding:10px 18px;font-size:13.5px;font-weight:600;box-shadow:0 6px 20px rgba(22,33,31,.28);
+     opacity:0;pointer-events:none;transition:opacity .18s ease, transform .18s ease;
+     display:flex;align-items:center;gap:8px}
+#bao.hien{opacity:1;transform:translate(-50%,0)}
+#bao i{width:7px;height:7px;border-radius:999px;background:#5fd3bc;flex:0 0 auto}
+@media (min-width:900px){#bao{bottom:26px}}
+@media (prefers-reduced-motion:reduce){#bao{transition:none}}
 /* Khung tháng */
 .thg-hd{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:4px}
 .thg-hd div{text-align:center;font-size:11px;font-weight:600;color:var(--ink2);padding:3px 0}
@@ -154,11 +165,19 @@ nav button.on{color:var(--teal);font-weight:600}
 .rb .ev.trung b{color:var(--red)}
 .rb .ev.trung span{color:var(--red)}
 .rb .ev.cty{background:var(--teal-s2);border-color:#cfe4e0}
+/* Cuộc đã qua lùi về sau, cuộc sắp tới bước lên trước.
+   Một ngày đang trôi thì không thể vẽ mọi cuộc giống hệt nhau. */
+.rb .ev.qua{opacity:.42}
+.rb .ev.toi{border-left-width:4px;box-shadow:0 2px 8px rgba(15,122,110,.16)}
+.rb .ev .con{position:absolute;top:6px;right:8px;font-size:10.5px;font-weight:700;
+             color:#fff;background:var(--teal);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rb .ev.trung .con{background:var(--red)}
 .rb .bay{position:absolute;left:36px;right:0;height:1.5px;background:var(--red);border-radius:2px}
 .rb .bay i{position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:999px;background:var(--red)}
 </style>
 </head>
 <body>
+<div id="bao" role="status" aria-live="polite"></div>
 <div id="app"><main id="main"><div class="spin">Đang tải…</div></main><nav id="navwrap" hidden><div class="inner" id="nav"></div></nav></div>
 
 <script src="/config.js"></script>
@@ -211,6 +230,15 @@ var VAI_TEN={nguoi_du:'Người dự họp',chu_tri_don_vi:'Chủ trì đơn v�
 var TABS_VAI={nguoi_du:['lich'],chu_tri_don_vi:['lich','dv','quy'],
               lanh_dao:['lich','cty','quy'],quan_tri:['lich','dv','cty','quy']};
 var KIEU_XEM=[['ngay','Ngày'],['tuan','Tuần'],['thang','Tháng']];
+
+var _baoHen=null;
+function bao(chu){
+  var e=$('bao'); if(!e) return;
+  e.innerHTML='<i></i>'+esc(chu);
+  e.classList.add('hien');
+  clearTimeout(_baoHen);
+  _baoHen=setTimeout(function(){e.classList.remove('hien');},2600);
+}
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -428,6 +456,8 @@ function datGio(id,ngay,gio){
   .then(function(rows){
     S.luuBusy=false;
     if(!rows.length) throw new Error('Bạn không có quyền đổi giờ cuộc họp này.');
+    var ten=(S.dangChon&&S.dangChon.ten)||'cuộc họp';
+    bao('Đã xếp '+String(gio).slice(0,5)+' · '+ten);
     S.dangChon=null;S.ngay=ngay;napDuLieu();})
   .catch(function(e){S.luuBusy=false;S.err2=e.message;render();});
 }
@@ -520,6 +550,7 @@ function donViCo(){
 }
 function hopCua(dv){return S.hop.filter(function(h){return h.don_vi===dv;});}
 
+var DAU_HET='<!--het-dau-trang-->';
 function dauTrang(tieu, phu){
   // Màn Toàn công ty và màn Quy định không theo đơn vị nào, nên không hiện ô chọn đơn vị
   // Màn Toàn công ty, Quy định và Tháng không theo một đơn vị nào:
@@ -537,7 +568,7 @@ function dauTrang(tieu, phu){
   }else{
     h+='<span class="chip" style="background:var(--teal-s);color:var(--teal-d)">'+esc(S.dv)+'</span>';
   }
-  return h+'</div>';
+  return h+'</div>'+DAU_HET;
 }
 
 /* ---------------- màn Ngày ---------------- */
@@ -547,6 +578,14 @@ function dauTrang(tieu, phu){
    6 tiếng. Lên trục thì khoảng trống và chỗ chen chúc tự hiện ra. */
 var PX_GIO=58, CAO_EV=44, PX_NEN=20;   // PX_NEN: chiều cao một giờ trống bị nén
 var PHUT_EV=Math.round(CAO_EV/PX_GIO*60);   // khoảng phút mà một khối chiếm chỗ
+
+/* "còn 40 phút", "còn 2 tiếng" — người đọc cần khoảng cách, không cần con số thô */
+function conBaoLau(p){
+  if(p<=0)  return 'đang họp';
+  if(p<60)  return 'còn '+p+'′';
+  var g=Math.floor(p/60), le=p%60;
+  return 'còn '+g+'h'+(le?(le<10?'0':'')+le:'');
+}
 
 function phutCua(g){var p=String(g).split(':');return (+p[0])*60+(+p[1]);}
 
@@ -584,7 +623,25 @@ function veRuyBang(ds,ket,sua){
   var cuoi=Math.ceil((phutCua(sapXep[sapXep.length-1].gio)+60)/60)*60;
   if(cuoi-dau<3*60) cuoi=dau+3*60;
   var truc=dungTruc(cum,dau,cuoi);
-  function yCua(p){var g=Math.floor(p/60)*60;return truc.moc[g]+(p-g)/60*PX_GIO;}
+  // Giờ bị nén chỉ cao PX_NEN; lấy PX_GIO để nội suy thì càng qua vùng nén
+  // vạch càng lệch xuống. Phải dùng đúng chiều cao của chính giờ đó.
+  function yCua(p){
+    var g=Math.floor(p/60)*60;
+    var tren=truc.moc[g], duoi=truc.moc[g+60];
+    var cao=(duoi==null?PX_GIO:duoi-tren);
+    return tren+(p-g)/60*cao;
+  }
+
+  // Chỉ ngày hôm nay mới có khái niệm "đã qua" và "sắp tới"
+  var bgNay=new Date(Date.now()+7*3600*1000);
+  var laHomNay=S.ngay===bgNay.toISOString().slice(0,10);
+  var phutNay=bgNay.getUTCHours()*60+bgNay.getUTCMinutes();
+  var idToi=null;
+  if(laHomNay){
+    for(var si=0;si<sapXep.length;si++){
+      if(phutCua(sapXep[si].gio)>=phutNay){idToi=sapXep[si].id;break;}
+    }
+  }
 
   var h='<div class="rb" style="height:'+(truc.cao+12)+'px">';
   for(var t=dau;t<=cuoi;t+=60){
@@ -608,12 +665,17 @@ function veRuyBang(ds,ket,sua){
     var n=c.ds.length, top=yCua(c.dau);
     c.ds.forEach(function(m,i){
       var trung=!!ket[m.id];
-      var lop='ev'+(trung?' trung':(m.phong==='CBQL'?' cty':''));
+      var pm=phutCua(m.gio);
+      var daQua=laHomNay&&pm<phutNay, sapToi=m.id===idToi;
+      var lop='ev'+(trung?' trung':(m.phong==='CBQL'?' cty':''))
+             +(daQua?' qua':'')+(sapToi?' toi':'');
       h+='<'+(sua?'button':'div')+' class="'+lop+'"'
         +(sua?' data-act="chon-gio" data-id="'+m.id+'"':'')
         +' style="top:'+top+'px;height:'+CAO_EV+'px;left:calc('+(i*100/n)+'% + '+(i?3:0)+'px);'
         +'width:calc('+(100/n)+'% - '+(n>1?6:0)+'px)">'
-        +'<b>'+esc(m.gio.slice(0,5))+(n>1?'':' · '+esc(m.ten))+'</b>'
+        +(sapToi?'<span class="con">'+conBaoLau(pm-phutNay)+'</span>':'')
+        +'<b'+(sapToi?' style="padding-right:72px"':'')+'>'
+        +esc(m.gio.slice(0,5))+(n>1?'':' · '+esc(m.ten))+'</b>'
         +'<span>'+esc(m.phong||'')+(trung?' · đụng Họp CBQL':'')+'</span>'
         +'</'+(sua?'button':'div')+'>';
     });
@@ -738,7 +800,7 @@ function manNgay(){
   var ket=ketCBQL(ngayNay);
   var soTrung=Object.keys(ket).length;
   var tom=[ngayNay.length?ngayNay.length+' cuộc họp':'Chưa có cuộc nào'];
-  if(soTrung) tom.push(soTrung+' cuộc đụng Họp CBQL');
+  if(soTrung) tom.push(soTrung+' đụng Họp CBQL');
   if(chua.length) tom.push(chua.length+' chưa xếp giờ');
 
   var h=dauTrang(DAYNAME[thu]+' '+S.ngay.slice(8)+'/'+S.ngay.slice(5,7),
@@ -753,14 +815,21 @@ function manNgay(){
     +'</div>'
     +'<button data-act="tuan-toi" aria-label="Tuần sau" style="background:none;border:0;width:44px;height:44px;margin:-6px 0;font-size:20px;line-height:1;color:var(--ink2)">&rsaquo;</button>'
     +'</div><div class="row">';
+  // Chấm dưới mỗi ngày mang nghĩa, không phải trang trí:
+  // đỏ là ngày có cuộc đụng Họp CBQL, nhìn cả tuần biết ngay ngày nào cần gỡ.
+  var ketTuan=ketCBQL(ds);
   DAYS.forEach(function(d){
-    var n=ds.filter(function(x){return x.ngay===NGAY_CUA[d.k];}).length, on=NGAY_CUA[d.k]===S.ngay;
-    h+='<button data-act="chon-ngay" data-ngay="'+NGAY_CUA[d.k]+'" style="flex:1 1 0;background:none;border:0;padding:2px 0;text-align:center">'
+    var ngD=NGAY_CUA[d.k];
+    var cua=ds.filter(function(x){return x.ngay===ngD;});
+    var n=cua.length, on=ngD===S.ngay;
+    var coTrung=cua.some(function(x){return ketTuan[x.id];});
+    var mauCham=coTrung?'var(--red)':(on?'var(--teal)':'var(--mute)');
+    h+='<button data-act="chon-ngay" data-ngay="'+ngD+'" style="flex:1 1 0;background:none;border:0;padding:2px 0;text-align:center">'
       +'<div style="font-size:10.5px;font-weight:600;color:'+(on?'var(--teal)':'var(--mute)')+'">'+d.lb+'</div>'
       +'<div style="margin:2px auto 0;width:26px;height:26px;border-radius:999px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;'
       +(on?'background:var(--teal);color:#fff':'color:var(--ink)')+'">'+d.d+'</div>'
       +'<div style="height:7px;margin-top:3px;display:flex;gap:2px;justify-content:center">'
-      +new Array(Math.min(n,4)+1).join('<span style="width:5px;height:5px;border-radius:999px;background:'+(on?'var(--teal)':'var(--mute)')+';display:inline-block"></span>')
+      +new Array(Math.min(n,4)+1).join('<span style="width:5px;height:5px;border-radius:999px;background:'+mauCham+';display:inline-block"></span>')
       +'</div></button>';
   });
   h+='</div></div>';
@@ -985,7 +1054,11 @@ function luuThang(doi){
     if(!rows.length) throw new Error('Chỉ quản trị mới sửa được quy định họp.');
     // cập nhật tại chỗ để bấm tháng thấy đổi ngay, không phải tải lại cả app
     for(var k in rows[0]) q[k]=rows[0][k];
-    if(doi.da_duyet===true||doi.thang===null){S.suaTh=null;napDuLieu();}else render();})
+    if(doi.da_duyet===true||doi.thang===null){
+      bao(doi.thang===null?'Đã bỏ nhịp tháng · '+(q.loai_hop||'')
+                          :'Đã xác nhận · '+(q.loai_hop||''));
+      S.suaTh=null;napDuLieu();
+    } else render();})
   .catch(function(e){S.luuBusy=false;S.err2=e.message;render();});
 }
 
@@ -1143,6 +1216,7 @@ function luuQuyLuat(doi){
     // Bị chính sách chặn thì Postgres sửa 0 dòng chứ không báo lỗi.
     // Không kiểm chỗ này là người dùng tưởng đã lưu.
     if(!rows.length) throw new Error('Chỉ quản trị mới sửa được quy luật họp.');
+    bao('Đã lưu quy luật '+(l.phong||'')+' — áp dụng từ tuần sau');
     S.suaQL=null;napDuLieu();})
   .catch(function(e){S.luuBusy=false;S.err2=e.message;render();});
 }
@@ -1314,8 +1388,14 @@ function render(){
   if(S.suaTh){m.innerHTML=manSuaThang();nw.hidden=true;return;}
 
   var noi;
-  if(S.tab==='lich') noi = thanhKieuXem()
-       + (S.xem==='tuan'?manTuan() : S.xem==='thang'?manThang() : manNgay());
+  if(S.tab==='lich'){
+    // Tiêu đề trước, thanh đổi kiểu xem sau: người dùng cần biết mình đang
+    // xem ngày nào trước đã, rồi mới nghĩ tới chuyện đổi kiểu.
+    var m2=(S.xem==='tuan'?manTuan():S.xem==='thang'?manThang():manNgay());
+    var cat=m2.indexOf(DAU_HET);
+    noi = cat>=0 ? m2.slice(0,cat)+thanhKieuXem()+m2.slice(cat+DAU_HET.length)
+                 : thanhKieuXem()+m2;
+  }
   else noi = S.tab==='dv'?manDonVi() : S.tab==='quy'?manQuyDinh() : manToanCongTy();
   var rong = S.tab==='cty' || (S.tab==='lich'&&S.xem==='thang');
   m.innerHTML = '<div class="wrap'+(rong?' rong':'')+'">'+noi+'</div>';
