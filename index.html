@@ -85,6 +85,30 @@ nav button.on{color:var(--teal);font-weight:600}
 .bar{height:8px;border-radius:999px;background:var(--line2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--teal)}
 .empty{padding:24px 14px;text-align:center;font-size:14px;color:var(--mute)}
+
+/* Máy tính: thanh điều hướng thành cột bên trái, nội dung canh giữa cho dễ đọc,
+   riêng màn báo cáo được dùng hết bề ngang vì bản đồ nhiệt 22 đơn vị cần chỗ. */
+@media (min-width:900px){
+  #app{max-width:1180px;flex-direction:row;align-items:flex-start}
+  nav{position:sticky;top:0;left:auto;right:auto;bottom:auto;order:-1;flex:0 0 228px;
+      height:100vh;border-top:0;border-right:1px solid var(--line);padding:20px 0 0 0}
+  nav .inner{flex-direction:column;max-width:none;padding:0 12px;gap:2px}
+  nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;
+             min-height:46px;padding:0 13px;border-radius:9px;font-size:14.5px;font-weight:500}
+  nav button.on{background:var(--teal-s)}
+  main{padding:28px 34px 56px 34px}
+  .wrap{max-width:700px;margin:0 auto}
+  .wrap.rong{max-width:100%}
+  .wk{height:560px}
+  h1{font-size:30px}
+}
+/* Biểu đồ cột nằm ngang, dựng bằng thẻ div nên không cần thư viện nào */
+.ct{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.ct .nh{width:92px;flex:0 0 auto;font-size:12.5px;font-weight:600;color:var(--ink2);
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct .th{flex:1 1 0;height:20px;background:var(--line2);border-radius:4px;overflow:hidden}
+.ct .th i{display:block;height:100%;background:var(--teal);border-radius:4px}
+.ct .so{width:34px;flex:0 0 auto;text-align:right;font-size:12.5px;font-weight:700}
 .spin{padding:40px;text-align:center;color:var(--mute);font-size:14px}
 /* Ruy băng: trục thời gian theo đúng tỷ lệ, nên khoảng trống thật là khoảng trống */
 /* Trục đọc như một thước đo: vạch giờ dài, vạch nửa giờ ngắn,
@@ -406,6 +430,11 @@ function manChonGio(){
 /* Danh sách đơn vị gộp từ cả bảng quy luật lẫn bảng cuộc họp.
    Trước đây chỉ lấy từ bảng quy luật: bảng ấy rỗng là S.dv thành undefined
    và lãnh đạo thấy màn trắng không một lời giải thích. */
+/* Thế nào là "chưa xếp": không có giờ. Dựa vào sự thật chứ không dựa vào chuỗi
+   trạng thái — hai bảng dùng hai bộ chữ khác nhau (chua_co_gio và chua_xep),
+   so sai một chữ là cả phần báo cáo nói dối mà không ai biết. */
+function chuaXep(l){return !l || !l.gio;}
+
 function donViCo(){
   var m={},o=[];
   function nap(ds){ds.forEach(function(x){if(x.don_vi&&!m[x.don_vi]){m[x.don_vi]=1;o.push(x.don_vi);}});}
@@ -416,7 +445,8 @@ function donViCo(){
 function hopCua(dv){return S.hop.filter(function(h){return h.don_vi===dv;});}
 
 function dauTrang(tieu, phu){
-  var me=S.me, laLanhDao=(vai()==='lanh_dao'||vai()==='quan_tri');
+  // Màn Toàn công ty và màn Quy định không theo đơn vị nào, nên không hiện ô chọn đơn vị
+  var me=S.me, laLanhDao=(vai()==='lanh_dao'||vai()==='quan_tri')&&S.tab!=='cty'&&S.tab!=='quy';
   var h='<div class="row" style="margin-bottom:12px"><div class="grow">'
     +'<div class="sub">'+esc(me.ho_ten)+' · '+esc(me.chuc_vu||'')+'</div>'
     +'<h1>'+tieu+'</h1>'
@@ -801,7 +831,7 @@ function luuQuyLuat(doi){
 
 function manDonVi(){
   var cua=S.lich.filter(function(l){return l.don_vi===S.dv;});
-  var thieu=cua.filter(function(l){return l.trang_thai==='chua_xep';});
+  var thieu=cua.filter(chuaXep);
   var pct=cua.length?Math.round((cua.length-thieu.length)/cua.length*100):0;
 
   var h=dauTrang('Đơn vị tôi', cua.length+' phòng ngành dọc');
@@ -819,7 +849,7 @@ function manDonVi(){
   var laQT=vai()==='quan_tri';
   PHONG.forEach(function(p,i){
     var l=null;cua.forEach(function(x){if(x.phong===p)l=x;});
-    var co=l&&l.trang_thai!=='chua_xep'&&l.gio;
+    var co=!chuaXep(l);
     var the=(laQT&&l)?'button':'div';
     h+='<'+the+' class="row" style="width:100%;text-align:left;background:none;border:0;'
       +'padding:12px 14px'+(i?';border-top:1px solid var(--line2)':'')+'"'
@@ -846,36 +876,100 @@ function manDonVi(){
 
 function manToanCongTy(){
   var dv={},tt=0,thieu=0;
-  S.lich.forEach(function(l){if(!dv[l.don_vi])dv[l.don_vi]={};dv[l.don_vi][l.phong]=l.trang_thai;
-    tt++;if(l.trang_thai==='chua_xep')thieu++;});
-  var ten=Object.keys(dv);
-  var xau=ten.filter(function(d){return PHONG.some(function(p){return dv[d][p]==='chua_xep';});});
+  S.lich.forEach(function(l){if(!dv[l.don_vi])dv[l.don_vi]={};dv[l.don_vi][l.phong]=chuaXep(l)?'thieu':'du';
+    tt++;if(chuaXep(l))thieu++;});
+  var ten=Object.keys(dv).sort();
+  var xau=ten.filter(function(d){return PHONG.some(function(p){return dv[d][p]==='thieu';});});
   var pct=tt?Math.round((tt-thieu)/tt*100):0,C=2*Math.PI*22;
 
-  var h=dauTrang('Toàn công ty', ten.length+' đơn vị · 9 phòng');
+  // Trùng giờ toàn công ty, tính trên lịch tuần đang xem
+  var oGio={},trungDV={},tongTrung=0;
+  S.hop.forEach(function(x){if(!x.gio)return;
+    var k=x.don_vi+'|'+x.ngay+'|'+x.gio;oGio[k]=(oGio[k]||0)+1;});
+  for(var k in oGio) if(oGio[k]>1){
+    var d=k.split('|')[0];trungDV[d]=(trungDV[d]||0)+1;tongTrung++;}
 
-  h+='<div class="card" style="display:flex;align-items:center;overflow:hidden;margin-bottom:12px">'
-    +'<div class="row" style="padding:12px 14px"><div style="position:relative;width:54px;height:54px;flex:0 0 auto">'
+  // Phân bố cuộc họp theo thứ
+  var theoThu={};for(var i=2;i<=7;i++)theoThu[i]=0;
+  S.hop.forEach(function(x){if(!x.gio)return;
+    for(var kk in NGAY_CUA) if(NGAY_CUA[kk]===x.ngay) theoThu[kk]++;});
+  var maxThu=1;for(var i2=2;i2<=7;i2++) if(theoThu[i2]>maxThu) maxThu=theoThu[i2];
+  var tongHop=0;for(var i3=2;i3<=7;i3++) tongHop+=theoThu[i3];
+
+  var h=dauTrang('Toàn công ty', ten.length+' đơn vị, '+PHONG.length+' phòng mỗi đơn vị');
+
+  // Ba con số đầu
+  h+='<div class="card" style="display:flex;align-items:stretch;overflow:hidden;margin-bottom:14px">'
+    +'<div class="row" style="padding:13px 15px"><div style="position:relative;width:54px;height:54px;flex:0 0 auto">'
     +'<svg width="54" height="54" viewBox="0 0 54 54" role="img" aria-label="'+pct+' phần trăm đã xếp giờ">'
     +'<circle cx="27" cy="27" r="22" fill="none" stroke="var(--line2)" stroke-width="7"/>'
     +'<circle cx="27" cy="27" r="22" fill="none" stroke="var(--teal)" stroke-width="7" stroke-linecap="round" '
     +'stroke-dasharray="'+(C*pct/100).toFixed(1)+' '+(C*(100-pct)/100).toFixed(1)+'" transform="rotate(-90 27 27)"/></svg>'
     +'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700">'+pct+'%</div></div>'
-    +'<div><div class="lbl">Đã xếp</div><div style="margin-top:2px;font-size:14px;color:var(--ink2)">'+(tt-thieu)+'/'+tt+' ô</div></div></div>'
+    +'<div><div style="font-size:12.5px;color:var(--mute)">Đã xếp giờ</div>'
+    +'<div style="margin-top:2px;font-size:14px;color:var(--ink2)">'+(tt-thieu)+' trên '+tt+' ô</div></div></div>'
     +'<div style="width:1px;align-self:stretch;background:var(--line)"></div>'
-    +'<div class="grow" style="padding:12px 14px"><div class="lbl">Chưa xếp</div>'
-    +'<div style="margin-top:2px;font-size:25px;font-weight:700;color:var(--red)">'+thieu+'</div></div></div>';
+    +'<div class="grow" style="padding:13px 15px"><div style="font-size:12.5px;color:var(--mute)">Ô chưa có giờ</div>'
+    +'<div style="margin-top:1px;font-size:26px;font-weight:700;color:'+(thieu?'var(--red)':'var(--teal)')+'">'+thieu+'</div></div>'
+    +'<div style="width:1px;align-self:stretch;background:var(--line)"></div>'
+    +'<div class="grow" style="padding:13px 15px"><div style="font-size:12.5px;color:var(--mute)">Khung giờ trùng</div>'
+    +'<div style="margin-top:1px;font-size:26px;font-weight:700;color:'+(tongTrung?'var(--red)':'var(--teal)')+'">'+tongTrung+'</div></div>'
+    +'</div>';
 
-  h+='<div class="card pad"><div class="row" style="align-items:baseline;margin-bottom:10px">'
-    +'<h2>'+xau.length+' đơn vị còn thiếu</h2><span class="grow"></span>'
-    +'<span class="sub"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--heat);vertical-align:-1px"></span> Chưa xếp</span></div>';
-  xau.forEach(function(d){
-    h+='<div class="heat"><div class="n" style="color:var(--red)">'+esc(d)+'</div>';
-    PHONG.forEach(function(p){h+='<div class="c" style="background:'+(dv[d][p]==='chua_xep'?'var(--heat)':'#dcebe8')+'"></div>';});
-    h+='</div>';
-  });
-  h+='<div style="margin-top:9px;font-size:10.5px;color:var(--mute)">9 cột: '+PHONG.join(' · ')+'</div></div>';
-  h+='<button class="btn grey" style="margin-top:14px" data-act="thoat">Đăng xuất</button>';
+  // Phân bố theo thứ
+  h+='<div class="lbl" style="margin:18px 0 10px 0">Cuộc họp rơi vào ngày nào'
+    +'<span class="dem">'+tongHop+' cuộc trong tuần</span></div>';
+  h+='<div class="card pad">';
+  for(var t=2;t<=7;t++){
+    var n=theoThu[t], w=Math.round(n/maxThu*100);
+    h+='<div class="ct"><div class="nh">'+DAYNAME[t]+'</div>'
+      +'<div class="th"><i style="width:'+w+'%"></i></div>'
+      +'<div class="so">'+n+'</div></div>';
+  }
+  var hai=theoThu[2]+theoThu[7];
+  if(tongHop&&hai/tongHop>0.5){
+    h+='<div style="margin-top:9px;padding-left:11px;border-left:3px solid var(--teal);'
+      +'font-size:12.5px;line-height:1.55;color:var(--ink2)">Thứ Hai và Thứ Bảy gánh '
+      +Math.round(hai/tongHop*100)+'% số cuộc họp cả tuần. Giữa tuần gần như trống — '
+      +'có thể giãn bớt sang Thứ Tư, Thứ Năm.</div>';
+  }
+  h+='</div>';
+
+  // Don vi co trung gio
+  var dsTrung=Object.keys(trungDV).sort(function(a,b){return trungDV[b]-trungDV[a];});
+  if(dsTrung.length){
+    h+='<div class="lbl" style="margin:20px 0 10px 0">Đơn vị có khung giờ trùng'
+      +'<span class="dem" style="color:var(--red);font-weight:600">'+dsTrung.length+'</span></div>'
+      +'<div class="card pad">';
+    var maxT=trungDV[dsTrung[0]];
+    dsTrung.forEach(function(d){
+      h+='<div class="ct"><div class="nh">'+esc(d)+'</div>'
+        +'<div class="th"><i style="width:'+Math.round(trungDV[d]/maxT*100)+'%;background:var(--red)"></i></div>'
+        +'<div class="so" style="color:var(--red)">'+trungDV[d]+'</div></div>';
+    });
+    h+='<div style="margin-top:7px;font-size:12.5px;color:var(--mute);line-height:1.5">'
+      +'Mỗi vạch là một khung giờ có từ hai cuộc trở lên trong cùng đơn vị.</div></div>';
+  }
+
+  // Ban do nhiet
+  h+='<div class="lbl" style="margin:20px 0 10px 0">Đơn vị còn phòng chưa xếp giờ'
+    +'<span class="dem" style="color:'+(xau.length?'var(--red)':'var(--teal)')+';font-weight:600">'+xau.length+'</span></div>';
+  if(!xau.length){
+    h+='<div class="empty">Cả 22 đơn vị đã xếp đủ giờ cho 9 phòng.</div>';
+  }else{
+    h+='<div class="card pad">';
+    xau.forEach(function(d){
+      var sot=PHONG.filter(function(p){return dv[d][p]==='thieu';}).length;
+      h+='<div class="heat"><div class="n" style="color:var(--red)">'+esc(d)+'</div>';
+      PHONG.forEach(function(p){
+        h+='<div class="c" title="'+esc(p)+'" style="background:'+(dv[d][p]==='thieu'?'var(--heat)':'#dcebe8')+'"></div>';});
+      h+='<div style="width:26px;flex:0 0 auto;text-align:right;font-size:11.5px;font-weight:700;color:var(--red)">'+sot+'</div></div>';
+    });
+    h+='<div style="margin-top:10px;font-size:11.5px;color:var(--mute);line-height:1.55">'
+      +'Chín cột theo thứ tự: '+PHONG.join(', ')+'. Ô đậm là phòng chưa có giờ trong quy định.</div></div>';
+  }
+
+  h+='<button class="btn grey" style="margin-top:18px;max-width:220px" data-act="thoat">Đăng xuất</button>';
   return h;
 }
 
@@ -903,8 +997,9 @@ function render(){
   if(S.dangChon){m.innerHTML=manChonGio();nw.hidden=true;return;}
   if(S.suaQL){m.innerHTML=manSuaQuyLuat();nw.hidden=true;return;}
 
-  m.innerHTML = S.tab==='ngay'?manNgay() : S.tab==='tuan'?manTuan()
-              : S.tab==='dv'?manDonVi() : S.tab==='quy'?manQuyDinh() : manToanCongTy();
+  var noi = S.tab==='ngay'?manNgay() : S.tab==='tuan'?manTuan()
+          : S.tab==='dv'?manDonVi() : S.tab==='quy'?manQuyDinh() : manToanCongTy();
+  m.innerHTML = '<div class="wrap'+(S.tab==='cty'?' rong':'')+'">'+noi+'</div>';
   var tabs=TABS_VAI[vai()]||TABS_VAI.nguoi_du;
   nw.hidden=false;
   $('nav').innerHTML=tabs.map(function(t){
