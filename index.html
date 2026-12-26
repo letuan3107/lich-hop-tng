@@ -143,7 +143,7 @@ nav button.on{color:var(--teal);font-weight:600}
 
 var K='tng_lichhop_cfg';
 var S={url:'',key:'',token:'',refresh:'',email:'',tab:'ngay',dv:'',ngay:'',err:'',busy:false,
-       hop:[],lich:[],quy:[],khoi:'',suaQL:null,me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
+       hop:[],lich:[],quy:[],khoi:'',suaQL:null,suaTh:null,me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
        dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:'',tuanLech:0};
 
 var DAYNAME={2:'Thứ Hai',3:'Thứ Ba',4:'Thứ Tư',5:'Thứ Năm',6:'Thứ Sáu',7:'Thứ Bảy'};
@@ -747,6 +747,77 @@ function nhipHop(t){
   return 'khac';
 }
 
+var TEN_THANG=['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+/* Dải 12 tháng: vạch đậm là tháng phải họp. Thay cho việc đọc chữ tự do —
+   chữ "2 tuần/lần" máy phải suy, mười hai ô bấm thì máy biết chính xác. */
+function daiThang(th){
+  var o='<div style="display:flex;gap:3px;margin-top:6px">';
+  for(var i=1;i<=12;i++){
+    var on=th&&th.indexOf(i)>=0;
+    o+='<i style="flex:1 1 0;height:7px;border-radius:2px;display:block;background:'
+      +(on?'var(--teal)':'var(--line2)')+'"></i>';
+  }
+  return o+'</div>';
+}
+
+function manSuaThang(){
+  var q=S.suaTh, th=q.thang||[];
+  var mau=[['Mỗi tháng',[1,2,3,4,5,6,7,8,9,10,11,12]],['Mỗi quý',[3,6,9,12]],
+           ['Nửa năm',[6,12]],['Mỗi năm',[12]]];
+  var h='<div style="margin-bottom:4px"><div class="sub">Quy định họp · Khối '+esc(q.khoi||'')+'</div>'
+       +'<h1>'+esc(q.loai_hop||'')+'</h1>'
+       +'<div class="sub" style="margin-top:2px">Phòng '+esc(q.phong||'')+'</div></div>';
+
+  h+='<div class="lbl" style="margin:18px 0 10px 0">Họp vào những tháng nào'
+    +'<span class="dem">'+(th.length?th.length+' tháng':'chưa chọn')+'</span></div>';
+  h+='<div class="card pad"><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">';
+  for(var i=1;i<=12;i++){
+    var on=th.indexOf(i)>=0;
+    h+='<button data-act="bat-thang" data-thang="'+i+'"'+(S.luuBusy?' disabled':'')
+      +' style="min-height:44px;border-radius:9px;font-size:14px;font-weight:600;'
+      +'border:1px solid '+(on?'var(--teal)':'var(--line)')+';background:'+(on?'var(--teal)':'#fff')+';'
+      +'color:'+(on?'#fff':'var(--ink)')+'">'+i+'</button>';
+  }
+  h+='</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:11px">';
+  mau.forEach(function(m){
+    var khop=m[1].length===th.length&&m[1].every(function(x){return th.indexOf(x)>=0;});
+    h+='<button data-act="mau-thang" data-thang="'+m[1].join(',')+'"'
+      +' style="min-height:38px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:600;'
+      +'border:1px solid '+(khop?'var(--teal)':'var(--line)')+';background:'+(khop?'var(--teal-s)':'#fff')+';'
+      +'color:'+(khop?'var(--teal-d)':'var(--ink2)')+'">'+m[0]+'</button>';
+  });
+  h+='</div>'
+    +'<div class="sub" style="margin-top:12px;line-height:1.55">Quy định gốc ghi: <b style="color:var(--ink2)">'
+    +esc(q.tan_suat||'—')+'</b></div></div>';
+
+  if(S.err2) h+='<div class="err">'+esc(S.err2)+'</div>';
+  h+='<button class="btn" style="margin-top:16px" data-act="duyet-thang">Xác nhận quy định này</button>'
+    +'<button class="btn grey" style="margin-top:9px" data-act="xoa-thang">Không phải họp theo tháng</button>'
+    +'<button class="btn grey" style="margin-top:9px" data-act="huy-thang">Thôi, quay lại</button>';
+  return h;
+}
+
+function luuThang(doi){
+  var q=S.suaTh;
+  S.luuBusy=true;S.err2='';render();
+  fetch(S.url.replace(/\/+$/,'')+'/rest/v1/quy_dinh_hop?id=eq.'+q.id,{
+    method:'PATCH',
+    headers:{apikey:S.key,Authorization:'Bearer '+S.token,
+             'Content-Type':'application/json',Prefer:'return=representation'},
+    body:JSON.stringify(doi)})
+  .then(function(r){
+    if(!r.ok) return r.text().then(function(t){throw new Error('Không ghi được: '+t.slice(0,170));});
+    return r.json();})
+  .then(function(rows){
+    S.luuBusy=false;
+    if(!rows.length) throw new Error('Chỉ quản trị mới sửa được quy định họp.');
+    // cập nhật tại chỗ để bấm tháng thấy đổi ngay, không phải tải lại cả app
+    for(var k in rows[0]) q[k]=rows[0][k];
+    if(doi.da_duyet===true||doi.thang===null){S.suaTh=null;napDuLieu();}else render();})
+  .catch(function(e){S.luuBusy=false;S.err2=e.message;render();});
+}
+
 function manQuyDinh(){
   var ds=S.quy||[];
   var khois=[];ds.forEach(function(q){if(q.khoi&&khois.indexOf(q.khoi)<0)khois.push(q.khoi);});
@@ -786,11 +857,24 @@ function manQuyDinh(){
         o+='<div style="padding:9px 14px 5px 14px;font-size:12px;font-weight:600;color:var(--mute);'
           +(i?'border-top:1px solid var(--line2);':'')+'background:var(--teal-s2)">'+esc(q.phong||'—')+'</div>';
       }
-      o+='<div class="row" style="padding:10px 14px;gap:10px'+(q.phong===phongTruoc&&i?'':'')+'">'
-        +'<div class="grow"><div style="font-size:14.5px;font-weight:600">'+esc(q.loai_hop||'')+'</div>'
-        +(q.ghi_chu?'<div class="sub" style="margin-top:1px">'+esc(q.ghi_chu)+'</div>':'')+'</div>'
-        +'<span style="font-size:12.5px;font-weight:600;color:var(--teal-d);text-align:right;flex:0 0 auto;max-width:132px">'
-        +esc(q.tan_suat||'—')+'</span></div>';
+      var laQT=vai()==='quan_tri', coThang=q.thang&&q.thang.length;
+      var the=laQT?'button':'div';
+      o+='<'+the+' class="row" style="width:100%;text-align:left;background:none;border:0;'
+        +'padding:11px 14px;gap:10px;align-items:flex-start"'
+        +(laQT?' data-act="sua-thang" data-id="'+q.id+'"':'')+'>'
+        +'<div class="grow"><div class="row" style="gap:7px;align-items:baseline">'
+        +'<div style="font-size:14.5px;font-weight:600">'+esc(q.loai_hop||'')+'</div>'
+        +(coThang&&!q.da_duyet
+          ?'<span style="font-size:11px;font-weight:600;color:var(--amber);background:var(--amber-s);'
+           +'padding:1px 6px;border-radius:999px;flex:0 0 auto">máy đoán</span>':'')
+        +'</div>'
+        +(q.ghi_chu?'<div class="sub" style="margin-top:1px">'+esc(q.ghi_chu)+'</div>':'')
+        +(coThang?daiThang(q.thang):'')
+        +'</div>'
+        +'<div style="flex:0 0 auto;text-align:right;max-width:120px">'
+        +'<div style="font-size:12.5px;font-weight:600;color:var(--teal-d)">'+esc(q.tan_suat||'—')+'</div>'
+        +(laQT?'<div style="font-size:18px;color:var(--mute);line-height:1">&rsaquo;</div>':'')
+        +'</div></'+the+'>';
     });
     return o+'</div>';
   }
@@ -1030,6 +1114,7 @@ function render(){
   if(!S.me){m.innerHTML='<div class="spin">Đang tải…</div>';nw.hidden=true;return;}
   if(S.dangChon){m.innerHTML=manChonGio();nw.hidden=true;return;}
   if(S.suaQL){m.innerHTML=manSuaQuyLuat();nw.hidden=true;return;}
+  if(S.suaTh){m.innerHTML=manSuaThang();nw.hidden=true;return;}
 
   var noi = S.tab==='ngay'?manNgay() : S.tab==='tuan'?manTuan()
           : S.tab==='dv'?manDonVi() : S.tab==='quy'?manQuyDinh() : manToanCongTy();
@@ -1069,6 +1154,28 @@ document.addEventListener('click',function(ev){
     S.err2='';render();
   }
   else if(a==='huy-sua-ql'){S.suaQL=null;S.err2='';render();}
+  else if(a==='sua-thang'){
+    var idt=+el.getAttribute('data-id');
+    S.quy.forEach(function(x){if(x.id===idt)S.suaTh=x;});
+    S.err2='';render();
+  }
+  else if(a==='huy-thang'){S.suaTh=null;S.err2='';render();}
+  else if(a==='bat-thang'){
+    var n=+el.getAttribute('data-thang'), cu=(S.suaTh.thang||[]).slice();
+    var vt=cu.indexOf(n); if(vt>=0) cu.splice(vt,1); else cu.push(n);
+    cu.sort(function(x,y){return x-y;});
+    luuThang({thang:cu.length?cu:null,cap_nhat_luc:new Date().toISOString()});
+  }
+  else if(a==='mau-thang'){
+    luuThang({thang:el.getAttribute('data-thang').split(',').map(Number),
+              cap_nhat_luc:new Date().toISOString()});
+  }
+  else if(a==='duyet-thang'){
+    luuThang({da_duyet:true,cap_nhat_luc:new Date().toISOString()});
+  }
+  else if(a==='xoa-thang'){
+    luuThang({thang:null,da_duyet:true,cap_nhat_luc:new Date().toISOString()});
+  }
   else if(a==='xem-ngay'){S.ngay=el.getAttribute('data-ngay');S.tab='ngay';save();render();}
   else if(a==='sua-thu'){
     var v=el.getAttribute('data-thu');
