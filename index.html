@@ -42,6 +42,14 @@ main{flex:1;padding:16px 16px 96px 16px}
      border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:7px}
 .lbl .dem{font-weight:500;color:var(--mute);font-size:12.5px}
 .sub{font-size:12.5px;color:var(--mute)}
+/* Tên người dùng ở đầu mỗi màn là nút mở thẻ tài khoản. Đặt ở đây vì đây là
+   chỗ duy nhất có mặt trên mọi tab và mọi kiểu xem — trước đây nút Đăng xuất
+   chỉ nằm cuối màn Ngày, ai đang ở tab khác thì không tìm ra. */
+.tk{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:-11px 0 -12px -9px;
+  padding:0 9px;border:0;background:none;border-radius:9px;font-family:inherit;font-size:12.5px;
+  color:var(--mute);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tk:hover{background:var(--line2)}
+.tk i{font-style:normal;font-size:9px;opacity:.7;transform:translateY(1px)}
 h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.025em;line-height:1.15}
 h2{margin:0;font-size:16px;font-weight:600}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:600}
@@ -196,7 +204,7 @@ nav button.on{color:var(--teal);font-weight:600}
 
 var K='tng_lichhop_cfg';
 var S={url:'',key:'',token:'',refresh:'',email:'',tab:'lich',xem:'ngay',dv:'',ngay:'',err:'',busy:false,
-       hop:[],lich:[],quy:[],dinhKy:[],thang:[],thangLech:0,locDV:[],khoi:'',suaQL:null,suaTh:null,me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,
+       hop:[],lich:[],quy:[],dinhKy:[],thang:[],thangLech:0,locDV:[],khoi:'',suaQL:null,suaTh:null,me:null,chuaCoNS:false,loaded:false,tuCauHinh:false,moTK:false,
        dangChon:null,chonNgay:'',err2:'',luuBusy:false,nhac:'',nhacLoi:'',tuanLech:0};
 
 var DAYNAME={2:'Thứ Hai',3:'Thứ Ba',4:'Thứ Tư',5:'Thứ Năm',6:'Thứ Sáu',7:'Thứ Bảy'};
@@ -576,6 +584,27 @@ function donViCo(){
 function hopCua(dv){return S.hop.filter(function(h){return h.don_vi===dv;});}
 
 var DAU_HET='<!--het-dau-trang-->';
+function manTaiKhoan(){
+  var me=S.me||{};
+  var dong=[['Chức vụ',me.chuc_vu],['Đơn vị',me.don_vi],
+            ['Quyền',VAI_TEN[vai()]||vai()],['Email đăng nhập',S.email]];
+  var h='<div style="margin-bottom:4px"><div class="sub">Tài khoản</div>'
+   +'<h1>'+esc(me.ho_ten||S.email)+'</h1></div>'
+   +'<div class="card" style="overflow:hidden;margin-top:16px">';
+  dong.forEach(function(d,i){
+    h+='<div class="row" style="padding:12px 14px'+(i?';border-top:1px solid var(--line2)':'')+'">'
+      +'<div class="sub" style="width:118px;flex:0 0 auto">'+d[0]+'</div>'
+      +'<div class="grow" style="font-size:14.5px;font-weight:600;word-break:break-word">'
+      +esc(d[1]||'—')+'</div></div>';
+  });
+  h+='</div>'
+   +'<div class="sub" style="margin-top:10px;line-height:1.5">Sai thông tin thì báo quản trị sửa '
+   +'trong bảng nhân sự, không sửa được ở đây.</div>'
+   +'<button class="btn grey" style="margin-top:18px;color:var(--red)" data-act="thoat">Đăng xuất</button>'
+   +'<button class="btn grey" style="margin-top:10px" data-act="dong-tk">Quay lại</button>';
+  return h;
+}
+
 function dauTrang(tieu, phu){
   // Màn Toàn công ty và màn Quy định không theo đơn vị nào, nên không hiện ô chọn đơn vị
   // Màn Toàn công ty, Quy định và Tháng không theo một đơn vị nào:
@@ -583,7 +612,8 @@ function dauTrang(tieu, phu){
   var me=S.me, laLanhDao=(vai()==='lanh_dao'||vai()==='quan_tri')
       && S.tab!=='cty' && S.tab!=='quy' && !(S.tab==='lich'&&S.xem==='thang');
   var h='<div class="row" style="margin-bottom:12px"><div class="grow">'
-    +'<div class="sub">'+esc(me.ho_ten)+' · '+esc(me.chuc_vu||'')+'</div>'
+    +'<button class="tk" data-act="tai-khoan" aria-label="Tài khoản của tôi">'
+    +esc(me.ho_ten)+(me.chuc_vu?' · '+esc(me.chuc_vu):'')+'<i>▼</i></button>'
     +'<h1>'+tieu+'</h1>'
     +(phu?'<div class="sub" style="margin-top:2px">'+phu+'</div>':'')+'</div>';
   if(laLanhDao){
@@ -1096,9 +1126,13 @@ function manQuyDinh(){
   var dinhKy=cua.filter(function(q){return nhipHop(q.tan_suat)==='dinh_ky';});
 
   var h='<div class="row" style="margin-bottom:12px"><div class="grow">'
-   +'<div class="sub">Khối '+esc(S.khoi||'—')+'</div>'
+   // Nút tài khoản phải có ở đây nữa: màn này tự dựng đầu trang chứ không gọi
+   // dauTrang, nên trước đây ai đang ở tab Quy định thì không thấy lối đăng xuất.
+   +'<button class="tk" data-act="tai-khoan" aria-label="Tài khoản của tôi">'
+   +esc(S.me.ho_ten)+(S.me.chuc_vu?' · '+esc(S.me.chuc_vu):'')+'<i>▼</i></button>'
    +'<h1>Quy định họp</h1>'
-   +'<div class="sub" style="margin-top:2px">'+cua.length+' loại họp, '+dinhKy.length+' loại định kỳ</div></div>';
+   +'<div class="sub" style="margin-top:2px">Khối '+esc(S.khoi||'—')+' · '
+   +cua.length+' loại họp, '+dinhKy.length+' loại định kỳ</div></div>';
   if(khois.length>1){
     h+='<select data-act="doi-khoi" style="min-height:44px;width:auto;max-width:130px;padding:0 10px;font-size:13.5px;font-weight:600">'
       +khois.map(function(k){return '<option'+(k===S.khoi?' selected':'')+'>'+esc(k)+'</option>';}).join('')
@@ -1417,9 +1451,13 @@ function render(){
       +'<button class="btn grey" style="margin-top:10px" data-act="thoat">Đăng xuất</button>';
     nw.hidden=true;return;}
   if(!S.me){m.innerHTML='<div class="spin">Đang tải…</div>';nw.hidden=true;return;}
-  if(S.dangChon){m.innerHTML=manChonGio();nw.hidden=true;return;}
-  if(S.suaQL){m.innerHTML=manSuaQuyLuat();nw.hidden=true;return;}
-  if(S.suaTh){m.innerHTML=manSuaThang();nw.hidden=true;return;}
+  // Các màn phủ toàn trang vẫn bọc trong .wrap, nếu không trên máy tính
+  // chúng kéo dài hết 1280px trong khi mọi màn khác chỉ rộng 700px.
+  function phu(noi){m.innerHTML='<div class="wrap">'+noi+'</div>';nw.hidden=true;}
+  if(S.moTK){phu(manTaiKhoan());return;}
+  if(S.dangChon){phu(manChonGio());return;}
+  if(S.suaQL){phu(manSuaQuyLuat());return;}
+  if(S.suaTh){phu(manSuaThang());return;}
 
   var noi;
   if(S.tab==='lich'){
@@ -1537,7 +1575,9 @@ document.addEventListener('click',function(ev){
   else if(a==='cai-app'){if(INSTALL){INSTALL.prompt();INSTALL=null;}}
   else if(a==='bat-nhac'){batNhac();}
   else if(a==='thu-lai'){S.err='';napDuLieu();}
-  else if(a==='thoat'){S.token='';S.refresh='';S.me=null;S.hop=[];S.lich=[];S.err='';S.chuaCoNS=false;save();render();}
+  else if(a==='tai-khoan'){S.moTK=true;render();}
+  else if(a==='dong-tk'){S.moTK=false;render();}
+  else if(a==='thoat'){S.token='';S.refresh='';S.me=null;S.hop=[];S.lich=[];S.err='';S.chuaCoNS=false;S.moTK=false;save();render();}
 });
 
 var INSTALL=null;
