@@ -78,9 +78,9 @@ nav button.on{color:var(--teal);font-weight:600}
 .wk .blk b{display:block;font-size:10.5px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wk .blk span{display:block;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayhd{display:flex;gap:3px;padding-left:22px;margin-bottom:5px}
-.dayhd div{flex:1 1 0;text-align:center}
+.dayhd > *{flex:1 1 0;text-align:center;min-width:0}
 .heat{display:flex;gap:3px;align-items:center;margin-bottom:3px}
-.heat .n{width:54px;flex:0 0 auto;font-size:11px;line-height:17px;font-weight:700}
+.heat .n{width:62px;flex:0 0 auto;font-size:11px;line-height:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heat .c{flex:1 1 0;height:17px;border-radius:3px}
 .bar{height:8px;border-radius:999px;background:var(--line2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--teal)}
@@ -641,6 +641,13 @@ function manNgay(){
       +'<div class="sub" style="margin-top:1px">Mở nhanh hơn, và nhận được nhắc</div></div>'
       +'<button class="btn sm" data-act="cai-app">Cài</button></div></div>';
   }
+  // Đăng xuất đặt ở đây vì màn Ngày là màn duy nhất mọi vai đều có.
+  // Trước đây nó nằm cuối màn Đơn vị và màn Công ty, nên vai Người dự họp
+  // — vai đông nhất — không bao giờ thoát ra được.
+  h+='<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--line)">'
+    +'<div class="row"><div class="grow"><div style="font-size:13px;font-weight:600">'+esc(S.email)+'</div>'
+    +'<div class="sub" style="margin-top:1px">'+esc(VAI_TEN[vai()]||'')+'</div></div>'
+    +'<button class="btn grey sm" data-act="thoat">Đăng xuất</button></div></div>';
   return h;
 }
 
@@ -662,14 +669,28 @@ function khoangTuan(){
 
 function manTuan(){
   var ds=hopCua(S.dv);
+  var coGio=ds.filter(function(x){return x.gio;}).length;
+  var chuaXepT=ds.filter(function(x){return x.trang_thai==='chua_xep';}).length;
   var h=dauTrang('Tuần '+soTuan(NGAY_CUA[2]),
-                 khoangTuan()+' · '+ds.filter(function(x){return x.gio;}).length+' cuộc họp');
+                 khoangTuan()+', '+coGio+' cuộc họp'
+                 +(chuaXepT?', '+chuaXepT+' chưa xếp giờ':''));
+
+  // Hàng chuyển tuần. Trước đây chỉ màn Ngày mới có, nên ở màn Tuần muốn xem
+  // tuần sau phải quay về Ngày, bấm mũi tên, rồi quay lại — ba bước cho một việc.
+  h+='<div class="row" style="margin-bottom:10px">'
+    +'<button data-act="tuan-lui" aria-label="Tuần trước" style="background:none;border:1px solid var(--line);'
+    +'border-radius:9px;width:44px;height:44px;font-size:20px;line-height:1;color:var(--ink2)">&lsaquo;</button>'
+    +'<div class="grow" style="text-align:center;font-size:13px;font-weight:600;color:var(--ink2)">'+esc(tenTuan())+'</div>'
+    +'<button data-act="tuan-toi" aria-label="Tuần sau" style="background:none;border:1px solid var(--line);'
+    +'border-radius:9px;width:44px;height:44px;font-size:20px;line-height:1;color:var(--ink2)">&rsaquo;</button>'
+    +'</div>';
   h+='<div class="card" style="padding:10px"><div class="dayhd">';
   DAYS.forEach(function(d){
     var on=NGAY_CUA[d.k]===S.ngay;
-    h+='<div><div style="font-size:10.5px;font-weight:600;color:'+(on?'var(--teal)':'var(--mute)')+'">'+d.lb+'</div>'
-      +'<div style="margin:2px auto 0;width:22px;height:22px;border-radius:999px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;'
-      +(on?'background:var(--teal);color:#fff':'')+'">'+d.d+'</div></div>';
+    h+='<button data-act="xem-ngay" data-ngay="'+NGAY_CUA[d.k]+'" style="background:none;border:0;padding:4px 0 6px 0">'
+      +'<div style="font-size:10.5px;font-weight:600;color:'+(on?'var(--teal)':'var(--mute)')+'">'+d.lb+'</div>'
+      +'<div style="margin:2px auto 0;width:24px;height:24px;border-radius:999px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;'
+      +(on?'background:var(--teal);color:#fff':'color:var(--ink)')+'">'+d.d+'</div></button>';
   });
   h+='</div><div class="wk">';
   for(var x=6;x<=18;x++){var top=(x-6)*40;
@@ -697,17 +718,20 @@ function manTuan(){
       var chu=trung?'var(--red)':(cty?'var(--teal-d)':'var(--ink)');
       // Cột tuần chỉ rộng chừng 45 điểm ảnh. Chia đôi thì không chữ nào đọc nổi,
       // nên gộp thành một khối ghi số cuộc — vẫn không giấu, mà vẫn đọc được.
-      h+='<div class="'+lop+'" style="top:'+top+'px;height:40px">'
+      h+='<button class="'+lop+'" data-act="xem-ngay" data-ngay="'+NGAY_CUA[d.k]+'"'
+        +' style="top:'+top+'px;height:40px;text-align:left;cursor:pointer">'
         +(n>1
           ?'<b style="color:'+chu+'">'+n+' cuộc</b>'
-           +'<span style="color:'+chu+'">'+(trung?'đụng CBQL':m.gio.slice(0,5))+'</span>'
+           +'<span style="color:'+chu+'">'+(trung?'đụng':m.gio.slice(0,5))+'</span>'
           :'<b style="color:'+chu+'">'+esc(m.gio.slice(0,5))+'</b>'
            +'<span style="color:'+chu+'">'+esc(m.phong||'')+'</span>')
-        +'</div>';
+        +'</button>';
     });
     h+='</div>';
   });
-  return h+'</div></div></div>';
+  h+='</div></div></div>';
+  h+='<div class="sub" style="margin-top:9px">Chạm một ngày hoặc một cuộc để mở lịch ngày đó.</div>';
+  return h;
 }
 
 /* ---------------- màn Đơn vị ---------------- */
@@ -846,7 +870,9 @@ function manDonVi(){
   var thieu=cua.filter(chuaXep);
   var pct=cua.length?Math.round((cua.length-thieu.length)/cua.length*100):0;
 
-  var h=dauTrang('Đơn vị tôi', cua.length+' phòng ngành dọc');
+  var laCuaToi=S.me&&S.me.don_vi===S.dv;
+  var h=dauTrang(esc(S.dv||'Đơn vị'),
+                 cua.length+' phòng ngành dọc'+(laCuaToi?' — đơn vị của tôi':''));
 
   h+='<div style="background:'+(thieu.length?'var(--red-s)':'var(--green-s)')+';border:1px solid '
     +(thieu.length?'#f2c8c1':'#bfe3cc')+';border-radius:13px;padding:14px 15px;margin-bottom:12px">'
@@ -880,7 +906,6 @@ function manDonVi(){
   if(laQT) h+='<div class="sub" style="margin-top:8px;line-height:1.5">'
     +'Chạm một phòng để sửa quy luật. Sửa ở đây là sửa <b>quy định</b>, '
     +'áp dụng từ tuần sau — không đụng vào giờ mà chủ trì đã xếp cho tuần này.</div>';
-  h+='<button class="btn grey" style="margin-top:14px" data-act="thoat">Đăng xuất</button>';
   return h;
 }
 
@@ -979,7 +1004,6 @@ function manToanCongTy(){
       +'Chín cột theo thứ tự: '+PHONG.join(', ')+'. Ô đậm là phòng chưa có giờ trong quy định.</div></div>';
   }
 
-  h+='<button class="btn grey" style="margin-top:18px;max-width:220px" data-act="thoat">Đăng xuất</button>';
   return h;
 }
 
@@ -1045,6 +1069,7 @@ document.addEventListener('click',function(ev){
     S.err2='';render();
   }
   else if(a==='huy-sua-ql'){S.suaQL=null;S.err2='';render();}
+  else if(a==='xem-ngay'){S.ngay=el.getAttribute('data-ngay');S.tab='ngay';save();render();}
   else if(a==='sua-thu'){
     var v=el.getAttribute('data-thu');
     luuQuyLuat(v==='hn'?{hang_ngay:true,cap_nhat_luc:new Date().toISOString()}
