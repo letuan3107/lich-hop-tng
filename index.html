@@ -82,6 +82,15 @@ nav button.on{color:var(--teal);font-weight:600}
 .heat{display:flex;gap:3px;align-items:center;margin-bottom:3px}
 .heat .n{width:62px;flex:0 0 auto;font-size:11px;line-height:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heat .c{flex:1 1 0;height:17px;border-radius:3px}
+/* Ô trống = đơn vị chưa khai phòng đó, khác hẳn với đã xếp giờ */
+.heat .c.trong{box-shadow:inset 0 0 0 1px var(--line)}
+/* Hàng tên cột. Trên điện thoại mỗi cột rộng chừng 23px nên chữ phải nằm dọc;
+   máy tính rộng rãi thì nằm ngang cho dễ đọc. Tên nằm ngay trên cột của nó,
+   khỏi phải dò theo một dòng liệt kê đặt bên dưới bảng. */
+.heat.hd{align-items:flex-end;margin-bottom:5px}
+.heat.hd .c{height:auto;display:flex;justify-content:center}
+.heat.hd .c span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10.5px;
+  font-weight:600;color:var(--ink2);white-space:nowrap}
 .bar{height:8px;border-radius:999px;background:var(--line2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--teal)}
 .empty{padding:24px 14px;text-align:center;font-size:14px;color:var(--mute)}
@@ -94,7 +103,8 @@ nav button.on{color:var(--teal);font-weight:600}
      display:flex;align-items:center;gap:8px}
 #bao.hien{opacity:1;transform:translate(-50%,0)}
 #bao i{width:7px;height:7px;border-radius:999px;background:#5fd3bc;flex:0 0 auto}
-@media (min-width:900px){#bao{bottom:26px}}
+@media (min-width:900px){#bao{bottom:26px}
+  .heat.hd .c span{writing-mode:horizontal-tb;transform:none;font-size:11px}}
 @media (prefers-reduced-motion:reduce){#bao{transition:none}}
 /* Khung tháng */
 .thg-hd{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:4px}
@@ -223,7 +233,22 @@ function thangNay(cuoi){
 }
 function coTrongTuan(ngay){for(var k in NGAY_CUA){if(NGAY_CUA[k]===ngay)return true;}return false;}
 datTuan();
+/* PHONG chỉ còn là THỨ TỰ HIỂN THỊ quen thuộc, không phải danh sách đóng cứng.
+   Cột thật lấy từ chính dữ liệu: nếu một đơn vị có phòng ngoài danh sách này,
+   nó vẫn hiện ra (xếp sau, theo abc) thay vì biến mất không ai biết. */
 var PHONG=['CBQL','KD','KHSX','KT','CN','QLCL','QLTB/CĐ','TC','Kế toán'];
+function cotPhong(ds){
+  var m={},o=[];
+  (ds||[]).forEach(function(x){if(x.phong&&!m[x.phong]){m[x.phong]=1;o.push(x.phong);}});
+  if(!o.length) return PHONG.slice();
+  var uu={};PHONG.forEach(function(p,i){uu[p]=i;});
+  return o.sort(function(a,b){
+    var ia=(uu[a]==null?99:uu[a]), ib=(uu[b]==null?99:uu[b]);
+    return ia!==ib ? ia-ib : (a<b?-1:(a>b?1:0));
+  });
+}
+var SO_CHU=['không','một','hai','ba','bốn','năm','sáu','bảy','tám','chín','mười'];
+function soChu(n){return SO_CHU[n]||String(n);}
 var VAI_TEN={nguoi_du:'Người dự họp',chu_tri_don_vi:'Chủ trì đơn vị',lanh_dao:'Ban lãnh đạo',quan_tri:'Quản trị'};
 // Gộp Ngày/Tuần/Tháng vào một tab Lịch: sáu tab dưới đáy là quá nhiều cho
 // điện thoại. Kiểu xem đổi bằng hàng nút ở trên, như mọi app lịch quen thuộc.
@@ -1239,9 +1264,11 @@ function manDonVi(){
     +'<div class="bar" style="margin-top:11px;background:#fff"><i style="width:'+pct+'%"></i></div>'
     +'<div style="margin-top:7px;font-size:12.5px;color:var(--ink2)">Đã xếp '+(cua.length-thieu.length)+'/'+cua.length+' phòng</div></div>';
 
-  h+='<div class="lbl" style="margin-bottom:8px">Chín phòng của '+esc(S.dv)+'</div><div class="card" style="overflow:hidden">';
+  var cot=cotPhong(S.lich);
+  h+='<div class="lbl" style="margin-bottom:8px">'+soChu(cot.length).replace(/^./,function(c){return c.toUpperCase();})
+    +' phòng của '+esc(S.dv)+'</div><div class="card" style="overflow:hidden">';
   var laQT=vai()==='quan_tri';
-  PHONG.forEach(function(p,i){
+  cot.forEach(function(p,i){
     var l=null;cua.forEach(function(x){if(x.phong===p)l=x;});
     var co=!chuaXep(l);
     var the=(laQT&&l)?'button':'div';
@@ -1272,7 +1299,8 @@ function manToanCongTy(){
   S.lich.forEach(function(l){if(!dv[l.don_vi])dv[l.don_vi]={};dv[l.don_vi][l.phong]=chuaXep(l)?'thieu':'du';
     tt++;if(chuaXep(l))thieu++;});
   var ten=Object.keys(dv).sort();
-  var xau=ten.filter(function(d){return PHONG.some(function(p){return dv[d][p]==='thieu';});});
+  var cot=cotPhong(S.lich);
+  var xau=ten.filter(function(d){return cot.some(function(p){return dv[d][p]==='thieu';});});
   var pct=tt?Math.round((tt-thieu)/tt*100):0,C=2*Math.PI*22;
 
   // Cuộc đụng giờ Họp CBQL, tính trên lịch tuần đang xem
@@ -1286,7 +1314,7 @@ function manToanCongTy(){
   var maxThu=1;for(var i2=2;i2<=7;i2++) if(theoThu[i2]>maxThu) maxThu=theoThu[i2];
   var tongHop=0;for(var i3=2;i3<=7;i3++) tongHop+=theoThu[i3];
 
-  var h=dauTrang('Toàn công ty', ten.length+' đơn vị, '+PHONG.length+' phòng mỗi đơn vị');
+  var h=dauTrang('Toàn công ty', ten.length+' đơn vị, '+cot.length+' phòng ngành dọc');
 
   // Ba con số đầu
   h+='<div class="card" style="display:flex;align-items:stretch;overflow:hidden;margin-bottom:14px">'
@@ -1346,18 +1374,24 @@ function manToanCongTy(){
   h+='<div class="lbl" style="margin:20px 0 10px 0">Đơn vị còn phòng chưa xếp giờ'
     +'<span class="dem" style="color:'+(xau.length?'var(--red)':'var(--teal)')+';font-weight:600">'+xau.length+'</span></div>';
   if(!xau.length){
-    h+='<div class="empty">Cả 22 đơn vị đã xếp đủ giờ cho 9 phòng.</div>';
+    h+='<div class="empty">Cả '+ten.length+' đơn vị đã xếp đủ giờ cho '+cot.length+' phòng.</div>';
   }else{
     h+='<div class="card pad">';
+    h+='<div class="heat hd"><div class="n"></div>';
+    cot.forEach(function(p){h+='<div class="c"><span>'+esc(p)+'</span></div>';});
+    h+='<div style="width:26px;flex:0 0 auto"></div></div>';
     xau.forEach(function(d){
-      var sot=PHONG.filter(function(p){return dv[d][p]==='thieu';}).length;
+      var sot=cot.filter(function(p){return dv[d][p]==='thieu';}).length;
       h+='<div class="heat"><div class="n" style="color:var(--red)">'+esc(d)+'</div>';
-      PHONG.forEach(function(p){
-        h+='<div class="c" title="'+esc(p)+'" style="background:'+(dv[d][p]==='thieu'?'var(--heat)':'#dcebe8')+'"></div>';});
+      cot.forEach(function(p){
+        var tt=dv[d][p];
+        h+='<div class="c'+(tt?'':' trong')+'" title="'+esc(p)+' — '
+          +(tt==='thieu'?'chưa có giờ':(tt?'đã xếp':'chưa khai'))+'" style="background:'
+          +(tt==='thieu'?'var(--heat)':(tt?'#dcebe8':'transparent'))+'"></div>';});
       h+='<div style="width:26px;flex:0 0 auto;text-align:right;font-size:11.5px;font-weight:700;color:var(--red)">'+sot+'</div></div>';
     });
     h+='<div style="margin-top:10px;font-size:11.5px;color:var(--mute);line-height:1.55">'
-      +'Chín cột theo thứ tự: '+PHONG.join(', ')+'. Ô đậm là phòng chưa có giờ trong quy định.</div></div>';
+      +'Ô đậm là phòng chưa có giờ trong quy định. Ô viền rỗng là đơn vị chưa khai phòng đó.</div></div>';
   }
 
   return h;
