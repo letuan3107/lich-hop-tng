@@ -689,7 +689,7 @@ function thanhKieuXem(){
        +'border-radius:10px;margin-bottom:14px">';
   KIEU_XEM.forEach(function(k){
     var on=S.xem===k[0];
-    h+='<button data-act="doi-xem" data-xem="'+k[0]+'" style="flex:1 1 0;min-height:38px;'
+    h+='<button data-act="doi-xem" data-xem="'+k[0]+'" style="flex:1 1 0;min-height:42px;'
       +'border:0;border-radius:8px;font-size:13.5px;font-weight:600;'
       +'background:'+(on?'#fff':'transparent')+';color:'+(on?'var(--teal-d)':'var(--ink2)')+';'
       +(on?'box-shadow:0 1px 2px rgba(22,33,31,.08)':'')+'">'+k[1]+'</button>';
@@ -776,11 +776,11 @@ function cotLoc(){
        +'<div class="row" style="margin-bottom:9px"><div class="grow" style="font-size:13px;font-weight:600">'
        +'Đơn vị hiện trên lịch</div>'
        +'<button data-act="loc-tat" style="background:none;border:0;font-size:12.5px;font-weight:600;'
-       +'color:var(--teal-d);min-height:30px">Chọn tất cả</button></div>'
+       +'color:var(--teal-d);min-height:40px;padding:0 4px">Chọn tất cả</button></div>'
        +'<div style="display:flex;flex-wrap:wrap;gap:6px">';
   ds.forEach(function(d){
     var on=loc.indexOf(d)>=0;
-    h+='<button data-act="loc-dv" data-dv="'+esc(d)+'" style="min-height:36px;padding:0 11px;'
+    h+='<button data-act="loc-dv" data-dv="'+esc(d)+'" style="min-height:40px;padding:0 13px;'
       +'border-radius:999px;font-size:12.5px;font-weight:600;'
       +'border:1px solid '+(on?'var(--teal)':'var(--line)')+';'
       +'background:'+(on?'var(--teal-s)':'#fff')+';color:'+(on?'var(--teal-d)':'var(--ink2)')+'">'
@@ -1023,7 +1023,7 @@ function manSuaThang(){
   mau.forEach(function(m){
     var khop=m[1].length===th.length&&m[1].every(function(x){return th.indexOf(x)>=0;});
     h+='<button data-act="mau-thang" data-thang="'+m[1].join(',')+'"'
-      +' style="min-height:38px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:600;'
+      +' style="min-height:42px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;'
       +'border:1px solid '+(khop?'var(--teal)':'var(--line)')+';background:'+(khop?'var(--teal-s)':'#fff')+';'
       +'color:'+(khop?'var(--teal-d)':'var(--ink2)')+'">'+m[0]+'</button>';
   });
